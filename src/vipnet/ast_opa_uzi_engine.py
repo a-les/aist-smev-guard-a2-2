@@ -324,16 +324,33 @@ class VipnetAstAndUziEngine:
 
     @staticmethod
     def _ip_range_to_cidr(raw_range: str) -> str:
-        if "/" in raw_range:
-            return raw_range
-        if "-" in raw_range:
-            start_s, end_s = [p.strip() for p in raw_range.split("-", 1)]
-            start_ip = ipaddress.IPv4Address(start_s)
-            end_ip = ipaddress.IPv4Address(end_s)
-            nets = list(ipaddress.summarize_address_range(start_ip, end_ip))
-            if nets:
-                return str(nets[0])
-        return f"{raw_range.strip()}/32"
+        s = raw_range.strip()
+        if "/" in s:
+            return s
+        if " to " in s.lower():
+            s = s[:s.lower().find(" to ")].strip()
+        parts = s.split()
+        if len(parts) == 2:
+            try:
+                net = ipaddress.IPv4Network(f"{parts[0]}/{parts[1]}", strict=False)
+                return str(net)
+            except Exception:
+                pass
+        if "-" in s:
+            start_s, end_s = [p.strip() for p in s.split("-", 1)]
+            try:
+                start_ip = ipaddress.IPv4Address(start_s)
+                end_ip = ipaddress.IPv4Address(end_s)
+                nets = list(ipaddress.summarize_address_range(start_ip, end_ip))
+                if nets:
+                    return str(nets[0])
+            except Exception:
+                pass
+        try:
+            ipaddress.IPv4Address(s)
+            return f"{s}/32"
+        except Exception:
+            return s
 
     def evaluate_opa_and_calculate_uzi(
         self,
