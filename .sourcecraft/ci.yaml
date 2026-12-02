@@ -24,7 +24,7 @@ tasks:
       - name: Run Ruff linter and formatting check
         run: |
           uv venv .venv --python 3.12
-          uv pip install ruff pydantic cryptography numpy z3-solver fastapi httpx pytest
+          uv pip install ruff pydantic cryptography numpy z3-solver fastapi httpx lark pytest
           uv run ruff check src/ pipelines/ tests/
 
   unit-and-crypto-tests-selezneva:
@@ -38,7 +38,7 @@ tasks:
           curl -LsSf https://astral.sh/uv/install.sh | sh
           export PATH="$HOME/.local/bin:$PATH"
           uv venv .venv --python 3.12
-          uv pip install pydantic cryptography numpy z3-solver fastapi httpx pytest
+          uv pip install pydantic cryptography numpy z3-solver fastapi httpx lark pytest
           uv run pytest tests/test_pii_vault_and_checksums.py -v
 
   guardrail-z3-streebog-tests-panfilov:
@@ -52,7 +52,7 @@ tasks:
           curl -LsSf https://astral.sh/uv/install.sh | sh
           export PATH="$HOME/.local/bin:$PATH"
           uv venv .venv --python 3.12
-          uv pip install pydantic cryptography numpy z3-solver fastapi httpx pytest
+          uv pip install pydantic cryptography numpy z3-solver fastapi httpx lark pytest
           uv run pytest tests/test_indirect_rag_injection_gov.py -v
 
   fstec-eval-release-gate:
@@ -66,5 +66,5 @@ tasks:
           curl -LsSf https://astral.sh/uv/install.sh | sh
           export PATH="$HOME/.local/bin:$PATH"
           uv venv .venv --python 3.12
-          uv pip install pydantic cryptography numpy z3-solver fastapi httpx pytest
+          uv pip install pydantic cryptography numpy z3-solver fastapi httpx lark pytest
           uv run python -m pipelines.05_gov_guard_eval_gate
