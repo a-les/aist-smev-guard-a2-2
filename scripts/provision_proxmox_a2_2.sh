@@ -6,22 +6,31 @@
 # Режимы работы (по умолчанию — preflight, безопасная диагностика без изменений):
 #   preflight           — полная диагностика готовности узла: шаблон VMID 9001, каналы загрузки
 #                         NixOS/Debian, IOMMU/VFIO, драйвер RTX 5080, свободное место, занятые VMID;
-#   bootstrap-template  — скачивание официального qcow2 NixOS 25.11 и создание золотого шаблона
-#                         VMID 9001 (требует живого канала до channels.nixos.org);
-#   import-template     — создание золотого шаблона VMID 9001 из заранее собранного qcow2
-#                         (офлайн-путь для узла с мёртвым каналом: образ собирается на машине
-#                         с доступом к cache.nixos.org из flake.nix и переносится на USB-носители);
+#   bootstrap-template  — каналы узла живые: сам определяет актуальный релиз NixOS 25.11
+#                         (channels.nixos.org -> releases.nixos.org), скачивает minimal-ISO,
+#                         создаёт установочную ВМ VMID 9001 и стартует её (установка NixOS
+#                         завершается вручную в noVNC-консоли, затем — finalize-template);
+#   import-iso <file>   — офлайн-путь №1 (рекомендован при мёртвом канале): установочная ISO,
+#                         заранее скачанная на машине с интернетом, переносится на USB и
+#                         копируется в /var/lib/vz/template/iso; далее — как в bootstrap;
+#   import-template <f> — офлайн-путь №2: готовый qcow2 из nix build build-vm (flake.nix),
+#                         шаблон создаётся полностью автоматически, консоль не нужна;
+#   finalize-template   — останавливает установочную ВМ 9001, отключает ISO и превращает её
+#                         в золотой шаблон (qm template);
 #   iommu-prep          — подготовка гипервизора к пробросу RTX 5080: intel_iommu=on/iommu=pt
 #                         в cmdline ядра, чёрный список nouveau, привязка vfio-pci, initramfs.
 #                         ПЕРЕЗагрузка узла НЕ выполняется автоматически (ALLOW_REBOOT=1 — явно);
 #   provision           — основной поток: мост vmbr221 + NAT + клонирование ВМ 221..225 из шаблона.
 #
 # Блокеры, выявленные на стенде pve-14 (10.55.10.14) 02.12.2026, и их закрытие:
-#   1) нет золотого шаблона VMID 9001 в qm list и /var/lib/vz/template/iso -> bootstrap-template / import-template;
-#   2) канал channels.nixos.org = 0 bytes/sec (таймаут), Debian ~123 КБ/с       -> preflight замеряет оба
-#      канала; при мёртвом NixOS используется import-template (офлайн-образ) — качать гигабайты
-#      бинарного кэша Nix по каналу ~1 Мбит/с невозможно;
-#   3) в /proc/cmdline нет intel_iommu=on, RTX 5080 занята nouveau, а не vfio-pci  -> iommu-prep +
+#   1) нет золотого шаблона VMID 9001 (qm list и /var/lib/vz/template/iso пусты);
+#      ВАЖНО: официального qcow2 на канале nixos-25.11 не существует (404) — канал публикует
+#      только установочные ISO, поэтому bootstrap работает с ISO, а qcow2-путь — только через
+#      офлайн-сборку build-vm из flake.nix (import-template);
+#   2) канал channels.nixos.org с узла = 0 bytes/sec (таймаут), Debian ~123 КБ/с; домашние
+#     каналы живые (~3.6 МБ/с, ISO 1.54 ГБ качается ~8 мин) -> preflight замеряет канал узла и
+#     при пороге < 10 КБ/с отправляет за ISO на другую машину (import-iso);
+#   3) в /proc/cmdline нет intel_iommu=on, RTX 5080 занята nouveau, а не vfio-pci -> iommu-prep +
 #      однократная перезагрузка гипервизора (внепланово не выполняется никогда).
 set -euo pipefail
 
@@ -34,12 +43,11 @@ RTX5080_PCI_ADDR="${RTX5080_PCI_ADDR:-0000:01:00}"
 GPU_PCI_SHORT="${RTX5080_PCI_ADDR#0000:}"           # 01:00 (матчит обе функции: GPU + аудио)
 SSH_PUBKEY_FILE="${SSH_PUBKEY_FILE:-/root/.ssh/authorized_keys}"
 ISO_DIR="${ISO_DIR:-/var/lib/vz/template/iso}"
-NIXOS_QCOW2_URL="${NIXOS_QCOW2_URL:-https://channels.nixos.org/nixos-25.11/latest-nixos-minimal-x86_64-linux.qcow2}"
+NIXOS_CHANNEL_URL="${NIXOS_CHANNEL_URL:-https://channels.nixos.org/nixos-25.11}"
 DEBIAN_MIRROR_URL="${DEBIAN_MIRROR_URL:-https://deb.debian.org/debian/dists/bookworm/Release}"
 CHANNEL_SAMPLE_SECONDS="${CHANNEL_SAMPLE_SECONDS:-5}"
 CHANNEL_MIN_BYTES_PER_SEC="${CHANNEL_MIN_BYTES_PER_SEC:-10240}"   # 10 КБ/с — нижний порог живого канала
 ALLOW_REBOOT="${ALLOW_REBOOT:-0}"
-KEEP_DOWNLOADED_QCOW2="${KEEP_DOWNLOADED_QCOW2:-0}"
 
 log_info() {
     printf "\033[1;34m[A2.2-PROVISION]\033[0m %s\n" "$1"
@@ -69,6 +77,11 @@ http_sample_speed() {
     printf '%s' "${speed:-0}"
 }
 
+channel_is_usable() {
+    local speed="${1:-0}"
+    [[ "$(awk -v s="${speed}" -v min="${CHANNEL_MIN_BYTES_PER_SEC}" 'BEGIN {print (s >= min) ? 1 : 0}')" == "1" ]]
+}
+
 # Драйвер, который в данный момент держит RTX 5080 (vfio-pci | nouveau | nvidia | none).
 gpu_driver_in_use() {
     lspci -k -s "${GPU_PCI_SHORT}" 2>/dev/null \
@@ -88,6 +101,71 @@ gpu_pci_ids() {
         | awk '{printf "%s ", $3}' | sed 's/ $//'
 }
 
+# channels.nixos.org/<канал> отдаёт 302 на releases.nixos.org/.../nixos-25.11.<N>.<hash>;
+# из страницы релиза извлекаем актуальный minimal-ISO для x86_64.
+resolve_nixos_iso_url() {
+    local release_url iso_href host_base
+    release_url="$(curl -LsS -o /dev/null --max-time 30 -w '%{url_effective}' "${NIXOS_CHANNEL_URL}")" || return 1
+    if [[ "${release_url}" != *"releases.nixos.org"* ]]; then
+        log_err "Не удалось разрешить релиз по каналу ${NIXOS_CHANNEL_URL} (получено: ${release_url})."
+        return 1
+    fi
+    iso_href="$(curl -LsS --max-time 30 "${release_url}" \
+        | grep -oE "href='[^']*nixos-minimal-[^']*x86_64-linux\.iso'" \
+        | head -1 | sed "s/href='//;s/'\$//")"
+    if [[ -z "${iso_href}" ]]; then
+        log_err "На странице релиза ${release_url} не найден nixos-minimal-*-x86_64-linux.iso."
+        return 1
+    fi
+    host_base="${release_url%%/nixos/*}"
+    printf '%s%s' "${host_base}" "${iso_href}"
+}
+
+# Создание пустой установочной ВМ VMID 9001 с подключённой ISO (загрузка с ISO -> установка NixOS в консоли).
+create_install_vm_from_iso() {
+    local iso_filename="$1"
+    local vm_name="nixos-25.11-install-a2-2"
+
+    if qm status "${TEMPLATE_VMID}" >/dev/null 2>&1; then
+        log_err "VM ${TEMPLATE_VMID} уже существует. Удалите её (qm destroy ${TEMPLATE_VMID} --destroy-unreferenced-disks 1) перед пересозданием."
+        exit 1
+    fi
+
+    log_info "Создание установочной ВМ ${TEMPLATE_VMID} (${vm_name}), диск ${STORAGE_POOL}:16G, загрузка с ISO..."
+    qm create "${TEMPLATE_VMID}" \
+        --name "${vm_name}" \
+        --machine q35 \
+        --bios ovmf \
+        --efidisk0 "${STORAGE_POOL}:1,format=raw,efitype=4m" \
+        --cores 2 \
+        --sockets 1 \
+        --cpu host \
+        --memory 2048 \
+        --balloon 0 \
+        --net0 "virtio,bridge=vmbr0,firewall=1" \
+        --scsihw virtio-scsi-single \
+        --ostype l26 \
+        --scsi0 "${STORAGE_POOL}:16,discard=on,ssd=1" \
+        --ide2 "local:iso/${iso_filename},media=cdrom" \
+        --ide3 "${STORAGE_POOL}:cloudinit" \
+        --boot "order=ide2;scsi0" \
+        --vga std
+
+    qm start "${TEMPLATE_VMID}"
+    echo
+    log_info "=== Установочная ВМ ${TEMPLATE_VMID} запущена с ISO. Завершите установку в noVNC-консоли ==="
+    log_info "(https://10.55.10.14:8006 -> VM ${TEMPLATE_VMID} -> Console, логин root без пароля):"
+    log_info "  1) sgdisk -o -n 1:0:+1G -t 1:ef00 -n 2:0:0 /dev/sda"
+    log_info "  2) mkfs.vfat -F32 /dev/sda1 && mkfs.ext4 /dev/sda2"
+    log_info "  3) mount /dev/sda2 /mnt && mkdir -p /mnt/boot && mount /dev/sda1 /mnt/boot"
+    log_info "  4) nixos-generate-config --root /mnt"
+    log_info "  5) в /mnt/etc/nixos/configuration.nix включите:"
+    log_info "       services.openssh.enable = true;  services.qemu-guest-agent.enable = true;"
+    log_info "  6) nixos-install && reboot   (пакеты ставятся из ISO без сети)"
+    log_info "После перезагрузки ВМ:  ./$(basename "$0") finalize-template"
+}
+
+# Создание золотого шаблона из готового qcow2 (офлайн-сборка build-vm из flake.nix).
 create_template_from_qcow2() {
     local qcow2_path="$1"
     local template_name="$2"
@@ -113,7 +191,7 @@ create_template_from_qcow2() {
         --ostype l26 \
         --agent enabled=1 \
         --ipconfig0 "ip=dhcp" \
-        --ide2 "${STORAGE_POOL}:cloudinit" \
+        --ide3 "${STORAGE_POOL}:cloudinit" \
         --scsi0 "${STORAGE_POOL}:0,import-from=${qcow2_path},discard=on,ssd=1"
 
     qm set "${TEMPLATE_VMID}" --boot "order=scsi0"
@@ -130,22 +208,28 @@ cmd_preflight() {
     if qm status "${TEMPLATE_VMID}" >/dev/null 2>&1; then
         log_info "[OK] Золотой шаблон NixOS VM ${TEMPLATE_VMID} присутствует."
     else
-        log_warn "[FAIL] Шаблон VM ${TEMPLATE_VMID} отсутствует (qm list пуст, ${ISO_DIR} без образа)."
-        log_warn "       -> ./$(basename "$0") bootstrap-template   (если channels.nixos.org живой)"
-        log_warn "       -> ./$(basename "$0") import-template /путь/nixos-25.11.qcow2   (офлайн-путь)"
+        log_warn "[FAIL] Шаблон VM ${TEMPLATE_VMID} отсутствует (qm list пуст)."
+        log_warn "       -> ./$(basename "$0") bootstrap-template          (канал узла живой: сам скачает ISO)"
+        log_warn "       -> ./$(basename "$0") import-iso /путь/nixos-minimal.iso   (ISO скачана дома, принесена на USB)"
+        log_warn "       -> ./$(basename "$0") import-template /путь/nixos.qcow2    (qcow2 из build-vm, полностью автоматом)"
         failures=$((failures + 1))
+    fi
+    local iso_in_dir
+    iso_in_dir="$(ls "${ISO_DIR}"/nixos-*-*-x86_64-linux.iso 2>/dev/null | head -1 || true)"
+    if [[ -n "${iso_in_dir}" ]]; then
+        log_info "[INFO] В ${ISO_DIR} уже лежит установочная ISO: ${iso_in_dir##*/} — годится для import-iso."
     fi
 
     # --- Блокер 2: каналы загрузки NixOS и Debian ---
     local nix_speed nix_kbps deb_speed deb_kbps
-    nix_speed="$(http_sample_speed "${NIXOS_QCOW2_URL}")"
+    nix_speed="$(http_sample_speed "${NIXOS_CHANNEL_URL}")"
     nix_kbps="$(awk -v s="${nix_speed}" 'BEGIN {printf "%.0f", s / 1024}')"
-    if (( $(awk -v s="${nix_speed}" -v min="${CHANNEL_MIN_BYTES_PER_SEC}" 'BEGIN {print (s >= min) ? 1 : 0}') )); then
+    if channel_is_usable "${nix_speed}"; then
         log_info "[OK] Канал NixOS (channels.nixos.org): ~${nix_kbps} КБ/с — bootstrap-template реален."
     else
         log_warn "[FAIL] Канал NixOS (channels.nixos.org): ${nix_kbps} КБ/с за ${CHANNEL_SAMPLE_SECONDS} с (0 = таймаут)."
-        log_warn "       Скачивание qcow2 (~1 ГБ) и бинарного кэша нереально -> используйте import-template:"
-        log_warn "       соберите образ из flake.nix на машине с доступом к cache.nixos.org и перенесите на USB."
+        log_warn "       Скачивание ISO (1.54 ГБ) и бинарного кэша Nix по такому каналу нереально ->"
+        log_warn "       скачайте ISO дома (~8 мин на 3.6 МБ/с) и используйте import-iso (USB)."
         failures=$((failures + 1))
     fi
     deb_speed="$(http_sample_speed "${DEBIAN_MIRROR_URL}")"
@@ -210,27 +294,65 @@ cmd_preflight() {
 
 cmd_bootstrap_template() {
     mkdir -p "${ISO_DIR}"
-    local target="${ISO_DIR}/nixos-25.11-minimal-x86_64-linux.qcow2"
 
-    log_info "Замер канала NixOS перед скачиванием (~1 ГБ qcow2)..."
+    log_info "Определяю актуальный релиз NixOS 25.11 (channels.nixos.org -> releases.nixos.org)..."
+    local iso_url
+    iso_url="$(resolve_nixos_iso_url)"
+
+    log_info "Замер канала узла перед скачиванием ISO (1.54 ГБ): ${iso_url}"
     local speed
-    speed="$(http_sample_speed "${NIXOS_QCOW2_URL}")"
-    if (( $(awk -v s="${speed}" -v min="${CHANNEL_MIN_BYTES_PER_SEC}" 'BEGIN {print (s >= min) ? 1 : 0}') )); then
-        log_info "Канал живой — начинаю скачивание ${NIXOS_QCOW2_URL}"
-    else
-        log_err "Канал NixOS мёртв (${speed} Б/с за ${CHANNEL_SAMPLE_SECONDS} с). Скачивание прервано."
-        log_err "Используйте офлайн-путь: соберите qcow2 из flake.nix на машине с доступом к cache.nixos.org"
-        log_err "и запустите: ./$(basename "$0") import-template /путь/к/nixos.qcow2"
+    speed="$(http_sample_speed "${iso_url}")"
+    if ! channel_is_usable "${speed}"; then
+        log_err "Канал узла мёртв (${speed} Б/с за ${CHANNEL_SAMPLE_SECONDS} с). Скачивание на узле отменено."
+        log_err "Офлайн-путь: скачайте ISO дома (~8 мин):  ${iso_url}"
+        log_err "и перенесите на USB, затем:  ./$(basename "$0") import-iso /путь/$(basename "${iso_url}")"
         exit 1
     fi
 
-    curl -L --fail --retry 3 --retry-delay 5 -o "${target}" "${NIXOS_QCOW2_URL}"
+    local iso_filename
+    iso_filename="$(basename "${iso_url}")"
+    log_info "Канал живой — скачиваю ISO в ${ISO_DIR}/${iso_filename} (это долго: ~1.54 ГБ)..."
+    curl -L --fail --retry 3 --retry-delay 5 -o "${ISO_DIR}/${iso_filename}" "${iso_url}"
 
-    create_template_from_qcow2 "${target}" "nixos-25.11-golden-a2-2"
+    create_install_vm_from_iso "${iso_filename}"
+}
 
-    if [[ "${KEEP_DOWNLOADED_QCOW2}" != "1" ]]; then
-        rm -f "${target}"
+cmd_import_iso() {
+    local iso_path="${1:-}"
+    if [[ -z "${iso_path}" || ! -f "${iso_path}" ]]; then
+        log_err "Укажите существующий файл ISO: ./$(basename "$0") import-iso /путь/nixos-minimal-25.11-*-x86_64-linux.iso"
+        log_err "ISO скачивается на машине с интернетом (~1.54 ГБ) со страницы канала:"
+        log_err "  ${NIXOS_CHANNEL_URL}"
+        exit 1
     fi
+    case "${iso_path}" in
+        *.iso) ;;
+        *)  log_err "Ожидается файл .iso, получено: ${iso_path}"; exit 1 ;;
+    esac
+
+    mkdir -p "${ISO_DIR}"
+    local iso_filename
+    iso_filename="$(basename "${iso_path}")"
+    if [[ "${iso_path}" != "${ISO_DIR}/${iso_filename}" ]]; then
+        log_info "Копирую ISO в ${ISO_DIR}/${iso_filename}..."
+        cp "${iso_path}" "${ISO_DIR}/${iso_filename}"
+    fi
+
+    create_install_vm_from_iso "${iso_filename}"
+}
+
+cmd_finalize_template() {
+    if ! qm status "${TEMPLATE_VMID}" >/dev/null 2>&1; then
+        log_err "VM ${TEMPLATE_VMID} не найдена — сначала установите NixOS (bootstrap-template / import-iso)."
+        exit 1
+    fi
+
+    log_info "Остановка установочной ВМ ${TEMPLATE_VMID} и превращение в золотой шаблон..."
+    qm stop "${TEMPLATE_VMID}" 2>/dev/null || true
+    qm set "${TEMPLATE_VMID}" --delete ide2 --boot "order=scsi0"
+    qm template "${TEMPLATE_VMID}"
+    log_info "Готово: VM ${TEMPLATE_VMID} — золотой шаблон NixOS 25.11. Далее:"
+    log_info "  ./$(basename "$0") preflight   ->  ./$(basename "$0") provision"
 }
 
 cmd_import_template() {
@@ -328,8 +450,9 @@ cmd_provision() {
     log_info "Проверка наличия золотого шаблона NixOS 25.11 (VMID=${TEMPLATE_VMID})..."
     if ! qm status "${TEMPLATE_VMID}" >/dev/null 2>&1; then
         log_err "Шаблон VM ${TEMPLATE_VMID} не найден. Выполните один из путей создания:"
-        log_err "  ./$(basename "$0") bootstrap-template   (канал channels.nixos.org живой)"
-        log_err "  ./$(basename "$0") import-template /путь/nixos.qcow2   (офлайн-путь)"
+        log_err "  ./$(basename "$0") bootstrap-template   (канал узла живой)"
+        log_err "  ./$(basename "$0") import-iso /путь/nixos-minimal.iso   (ISO с USB + установка в консоли)"
+        log_err "  ./$(basename "$0") import-template /путь/nixos.qcow2    (qcow2 из build-vm)"
         exit 1
     fi
 
@@ -437,7 +560,7 @@ cmd_provision() {
 }
 
 usage() {
-    sed -n '2,30p' "$0" | sed 's/^# \{0,1\}//'
+    awk 'NR > 1 { if ($0 !~ /^#/) exit; sub(/^# ?/, ""); print }' "$0"
 }
 
 main() {
@@ -445,7 +568,9 @@ main() {
     case "${mode}" in
         preflight)          check_root; cmd_preflight ;;
         bootstrap-template) check_root; cmd_bootstrap_template ;;
+        import-iso)         check_root; cmd_import_iso "${2:-}" ;;
         import-template)    check_root; cmd_import_template "${2:-}" ;;
+        finalize-template)  check_root; cmd_finalize_template ;;
         iommu-prep)         check_root; cmd_iommu_prep ;;
         provision)          check_root; cmd_provision ;;
         *)                  usage; exit 1 ;;
