@@ -47,3 +47,6 @@ checkpoints/
 .vscode/
 *.swp
 *~
+
+# Установочные ISO NixOS не хранятся в git (1.54 ГБ > лимита GitHub 100 МБ; скачиваются скриптом)
+*.iso
