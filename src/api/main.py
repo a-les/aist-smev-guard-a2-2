@@ -17,7 +17,11 @@
 #  10. src.api.main (self)                   — FastAPI-шлюз с Prometheus-метриками
 from __future__ import annotations
 
+import os
+import sys
 import time
+import warnings
+from collections.abc import Mapping
 from typing import Any
 
 from fastapi import FastAPI, HTTPException, Response
@@ -449,4 +453,37 @@ def prometheus_metrics() -> Response:
     return Response(
         content="\n".join(lines) + "\n",
         media_type="text/plain; version=0.0.4",
+    )
+
+
+# --- Режим работы шлюза: один процесс -------------------------------------------------------
+# Хранилище токенов (ReversiblePiiTokenVault), журнал аудита и метрики — объекты памяти процесса.
+# С несколькими воркерами запрос «обращение -> детокенизация» попадает в чужой воркер, и легитимный
+# ответ отклоняется как CROSS_CITIZEN_PII_LEAK_BLOCKED. Общее состояние (PostgreSQL/Redis) в шлюз
+# не встроено, поэтому расчётный режим — ровно один воркер.
+
+
+def detect_worker_count(argv: list[str], environ: Mapping[str, str] | None = None) -> int:
+    """Число воркеров uvicorn: --workers N в командной строке, иначе $WEB_CONCURRENCY, иначе 1."""
+    environ = os.environ if environ is None else environ
+    for index, arg in enumerate(argv):
+        if arg == "--workers" and index + 1 < len(argv):
+            value = argv[index + 1]
+        elif arg.startswith("--workers="):
+            value = arg.removeprefix("--workers=")
+        else:
+            continue
+        return int(value) if value.isdigit() else 1
+    env_value = environ.get("WEB_CONCURRENCY", "")
+    return int(env_value) if env_value.isdigit() else 1
+
+
+_WORKERS_AT_START = detect_worker_count(sys.argv)
+if _WORKERS_AT_START > 1:
+    warnings.warn(
+        f"Шлюз запущен с {_WORKERS_AT_START} воркерами: хранилище токенов и журнал "
+        "аудита не общие между процессами, легитимные запросы детокенизации будут отклоняться. "
+        "Запускайте шлюз с одним воркером (--workers 1).",
+        RuntimeWarning,
+        stacklevel=2,
     )

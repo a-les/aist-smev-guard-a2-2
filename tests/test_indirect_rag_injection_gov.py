@@ -1295,6 +1295,64 @@ def test_p12_fastapi_gateway_metrics_and_endpoints() -> None:
     assert "aist_guard_request_latency_ms" in metrics_text
 
 
+def test_p12_gateway_runs_as_single_worker() -> None:
+    """
+    Хранилище токенов, журнал аудита и метрики живут в памяти одного процесса: со вторым воркером
+    легитимная детокенизация попадает в чужой процесс и отклоняется (403). Юнит VM 221 обязан
+    запускать ровно один воркер, а запуск с несколькими — печатать предупреждение.
+    """
+    import os
+    import subprocess
+    import sys
+
+    from src.api import main as gateway
+
+    repo_root = Path(__file__).resolve().parents[1]
+    unit_path = repo_root / "nixos" / "vms" / "vm-221-smev-ai-guard-gpu.nix"
+    unit_text = unit_path.read_text(encoding="utf-8")
+    exec_start = next(line.strip() for line in unit_text.splitlines() if line.strip().startswith("ExecStart"))
+    assert exec_start.endswith('--port 8080 --workers 1";')
+    assert "WEB_CONCURRENCY" not in unit_text
+
+    assert gateway.detect_worker_count(["uvicorn", "src.api.main:app"]) == 1
+    assert gateway.detect_worker_count(["uvicorn", "src.api.main:app", "--workers", "2"]) == 2
+    assert gateway.detect_worker_count(["--workers=3"], {"WEB_CONCURRENCY": "8"}) == 3
+    assert gateway.detect_worker_count(["uvicorn", "src.api.main:app"], {"WEB_CONCURRENCY": "4"}) == 4
+
+    # При импорте модуля шлюза многоворкерный запуск отмечается предупреждением в stderr
+    env = {key: value for key, value in os.environ.items() if key != "WEB_CONCURRENCY"}
+    env["PYTHONIOENCODING"] = "utf-8"
+    two_workers = subprocess.run(
+        [
+            sys.executable,
+            "-c",
+            "import sys; sys.argv = ['uvicorn', 'x:app', '--workers', '2']; import src.api.main",
+        ],
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        env=env,
+        cwd=repo_root,
+        timeout=120,
+        check=False,
+    )
+    assert two_workers.returncode == 0
+    assert "RuntimeWarning" in two_workers.stderr and "2 воркерами" in two_workers.stderr
+
+    one_worker = subprocess.run(
+        [sys.executable, "-c", "import src.api.main"],
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        env=env,
+        cwd=repo_root,
+        timeout=120,
+        check=False,
+    )
+    assert one_worker.returncode == 0
+    assert "RuntimeWarning" not in one_worker.stderr
+
+
 def test_p13_synthetic_59fz_dataset_and_checksums(tmp_path: Path) -> None:
     import importlib
     import random
