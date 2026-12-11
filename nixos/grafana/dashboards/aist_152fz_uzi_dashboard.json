@@ -103,13 +103,13 @@
       "datasource": { "type": "prometheus", "uid": "aist-prometheus" },
       "targets": [
         {
-          "expr": "aist_guard_appeals_processed_total",
-          "legendFormat": "Обращения 59-ФЗ",
+          "expr": "increase(aist_guard_appeals_processed_total[5m])",
+          "legendFormat": "Обращения 59-ФЗ (за 5м)",
           "refId": "A"
         },
         {
-          "expr": "aist_guard_pii_entities_tokenized_total",
-          "legendFormat": "Токенизировано сущностей ПДн",
+          "expr": "increase(aist_guard_pii_entities_tokenized_total[5m])",
+          "legendFormat": "Токенизировано сущностей ПДн (за 5м)",
           "refId": "B"
         }
       ]
@@ -122,13 +122,13 @@
       "datasource": { "type": "prometheus", "uid": "aist-prometheus" },
       "targets": [
         {
-          "expr": "aist_guard_prompt_injections_blocked_total",
-          "legendFormat": "Prompt Injections Blocked",
+          "expr": "increase(aist_guard_prompt_injections_blocked_total[5m])",
+          "legendFormat": "Prompt Injections Blocked (за 5м)",
           "refId": "A"
         },
         {
-          "expr": "aist_guard_smev3_perimeter_attacks_blocked_total",
-          "legendFormat": "SMEV 3.0 Attacks Blocked",
+          "expr": "increase(aist_guard_smev3_perimeter_attacks_blocked_total[5m])",
+          "legendFormat": "SMEV 3.0 Attacks Blocked (за 5м)",
           "refId": "B"
         },
         {

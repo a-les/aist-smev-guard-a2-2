@@ -465,13 +465,16 @@ def test_all_15_pii_categories_and_bik_checksum_detection() -> None:
     oms_num = _make_luhn16("550012345678901")
 
     appeal_full = (
-        f"Заявитель ООО Омск (ИНН 5503046730, ОГРН 1025500973134, ИП ОГРНИП {ogrnip}). "
+        f"Заявитель ООО Омск (ИНН 5503046730, ОГРН 1025500973134, ИП ОГРНИП {ogrnip}) "
+        f"от имени Достоевского Алексея Петровича, г. Омск, ул. Ленина, д. 11, кв. 5. "
         f"Участок 55:36:090102:2145, карта {mir_card}, полис ОМС {oms_num}, "
         f"УИН {uin25}, тел. +7 (913) 600-11-22, email citizen@omsk.ru, "
         f"инвалидность I группы, МКБ-10: J45.0."
     )
     spans = detector.detect_all_pii(appeal_full)
     cats = {s.category for s in spans}
+    assert PiiEntityCategory.PERSON_FIO in cats
+    assert PiiEntityCategory.ADDRESS_OMSK in cats
     assert PiiEntityCategory.INN_UL in cats
     assert PiiEntityCategory.OGRN in cats
     assert PiiEntityCategory.OGRNIP in cats
@@ -613,8 +616,18 @@ def test_smev3_xml_limits_hex_ipv6_ssrf_and_attachment_guards() -> None:
             )
         )
 
-    # 3. Hex IP и IPv4-mapped IPv6 SSRF
-    for idx, url in enumerate(("http://0x7f000001/admin", "http://[::ffff:10.221.0.24]/api", "http://127.0.0.1.sslip.io/"), start=1):
+    # 3. Hex IP, IPv4-mapped IPv6, trailing dot, octal single-int и сокращённый IPv4 SSRF
+    for idx, url in enumerate(
+        (
+            "http://0x7f000001/admin",
+            "http://[::ffff:10.221.0.24]/api",
+            "http://127.0.0.1.sslip.io/",
+            "http://localhost./admin",
+            "http://127.1/",
+            "http://017700000001/",
+        ),
+        start=1,
+    ):
         with pytest.raises(SmevSecurityViolationError, match="SSRF"):
             validator.validate_envelope(
                 SmevAppealEnvelope(
@@ -744,7 +757,7 @@ def test_chaos_drill_1_script_and_grafana_dashboard_metrics(tmp_path) -> None:  
     assert len(dash["panels"]) >= 6
     exprs = [t["expr"] for p in dash["panels"] for t in p.get("targets", [])]
     for metric_expr in exprs:
-        assert metric_expr in METRICS_STATE
+        assert any(metric_name in metric_expr for metric_name in METRICS_STATE)
 
 
 

@@ -207,14 +207,20 @@ class ReversiblePiiTokenVault:
         now = datetime.now(UTC)
         expires_at = now + timedelta(seconds=self._ttl_seconds)
 
-        # Загружаем уже существующие в этой сессии токены для сохранения кореференции
+        # Загружаем уже существующие в этой сессии токены (с учётом мандата) для сохранения кореференции
         existing_entries = self._backend.get_session_entries(citizen_session_id)
         fingerprint_to_token: dict[str, str] = {
-            e.value_hmac_fingerprint: tok for tok, e in existing_entries.items()
+            e.value_hmac_fingerprint: tok
+            for tok, e in existing_entries.items()
+            if e.department_mandate == department_mandate
         }
         category_counters: dict[PiiEntityCategory, int] = {}
-        for e in existing_entries.values():
-            category_counters[e.category] = category_counters.get(e.category, 0) + 1
+        for tok, e in existing_entries.items():
+            try:
+                num_part = int(tok.rsplit("_", 1)[1].rstrip(">"))
+            except (IndexError, ValueError):
+                num_part = 0
+            category_counters[e.category] = max(category_counters.get(e.category, 0), num_part)
 
         token_fingerprints_out: dict[str, str] = {}
         detected_cats: list[PiiEntityCategory] = []

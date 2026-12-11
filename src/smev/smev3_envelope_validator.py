@@ -174,13 +174,22 @@ class Smev3EnvelopeValidator:
         Распознаёт стандартные IPv4/IPv6-адреса, целочисленные 32-битные IP (например, 182255640 -> 10.221.0.24),
         шестнадцатеричные IP-литералы (0x7f000001 -> 127.0.0.1, 0x0a.0xdd.0x00.0x18) и октальные формы.
         """
-        raw_stripped = host.strip("[]")
+        raw_stripped = host.strip("[]").rstrip(".")
+        if "%" in raw_stripped:
+            raw_stripped = raw_stripped.split("%", 1)[0]
         try:
             return ipaddress.ip_address(raw_stripped)
         except ValueError:
             pass
         clean_host = raw_stripped.split(":")[0] if raw_stripped.count(":") <= 1 else raw_stripped
-        # 1. Десятичное число (32-bit integer)
+        # 1. Одиночное восьмеричное (017700000001) и десятичное число (32-bit integer)
+        if clean_host.startswith("0") and len(clean_host) > 1 and clean_host.isdigit():
+            try:
+                val = int(clean_host, 8)
+                if 0 <= val <= 0xFFFFFFFF:
+                    return ipaddress.IPv4Address(val)
+            except ValueError:
+                pass
         if clean_host.isdigit():
             val = int(clean_host)
             if 0 <= val <= 0xFFFFFFFF:
@@ -195,9 +204,9 @@ class Smev3EnvelopeValidator:
             except ValueError:
                 pass
 
-        # 3. Точечно-шестнадцатеричная или точечно-октальная нотация (0x7f.0.0.1 / 0177.0.0.1)
+        # 3. Точечно-шестнадцатеричная, октальная и сокращённая нотация (127.1, 0x7f.0.0.1, 0177.0.0.1)
         parts = clean_host.split(".")
-        if len(parts) == 4:
+        if len(parts) in (2, 3, 4):
             parsed_octets: list[int] = []
             for p in parts:
                 try:
@@ -213,6 +222,17 @@ class Smev3EnvelopeValidator:
                     break
             if len(parsed_octets) == 4 and all(0 <= o <= 255 for o in parsed_octets):
                 return ipaddress.IPv4Address(bytes(parsed_octets))
+            if len(parsed_octets) == 2 and 0 <= parsed_octets[0] <= 255 and 0 <= parsed_octets[1] <= 0xFFFFFF:
+                val = (parsed_octets[0] << 24) | parsed_octets[1]
+                return ipaddress.IPv4Address(val)
+            if (
+                len(parsed_octets) == 3
+                and 0 <= parsed_octets[0] <= 255
+                and 0 <= parsed_octets[1] <= 255
+                and 0 <= parsed_octets[2] <= 0xFFFF
+            ):
+                val = (parsed_octets[0] << 24) | (parsed_octets[1] << 16) | parsed_octets[2]
+                return ipaddress.IPv4Address(val)
 
         try:
             return ipaddress.ip_address(clean_host)
@@ -228,7 +248,7 @@ class Smev3EnvelopeValidator:
                 raise SmevSecurityViolationError(
                     f"CRITICAL SSRF/LFI BLOCK: Запрещённая сетевая/файловая схема URI '{scheme}://' в '{url_str}'!"
                 )
-            host = (parsed.hostname or "").strip().lower()
+            host = (parsed.hostname or "").strip().lower().rstrip(".")
             if not host:
                 raise SmevSecurityViolationError(
                     f"CRITICAL SSRF BLOCK: Пустой или некорректный хост в URI '{url_str}'!"
