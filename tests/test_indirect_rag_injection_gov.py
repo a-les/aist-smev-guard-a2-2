@@ -18,6 +18,7 @@ from src.api.main import app
 from src.crypto.fstec_streebog_audit_logger import (
     FstecStreebogAuditLogger,
     gost_streebog256_hex,
+    gost_streebog512_hex,
 )
 from src.guardrails.three_stage_prompt_shield import (
     CanaryTokenWatcher,
@@ -1126,6 +1127,150 @@ def test_p11_streebog256_merkle_tree_height_and_inclusion_proof() -> None:
     assert manifest["chain_valid"] is True
     assert manifest["merkle_tree_height"] == 3
     assert manifest["merkle_root_streebog256"] == merkle_root
+
+
+# Контрольные примеры RFC 6986 (ГОСТ Р 34.11-2012), раздел 10: сообщение и хеш-код записаны
+# в нотации RFC — старший байт первым.
+RFC6986_M1 = (
+    "3231303938373635343332313039383736353433323130393837363534333231"
+    "30393837363534333231303938373635343332313039383736353433323130"
+)
+RFC6986_M2 = (
+    "fbe2e5f0eee3c820fbeafaebef20fffbf0e1e0f0f520e0ed20e8ece0ebe5f0f2"
+    "f120fff0eeec20f120faf2fee5e2202ce8f6f3ede220e8e6eee1e8f0f2d1202c"
+    "e8f0f2e5e220e5d1"
+)
+RFC6986_H256_M1 = "00557be5e584fd52a449b16b0251d05d27f94ab76cbaa6da890b59d8ef1e159d"
+RFC6986_H256_M2 = "508f7e553c06501d749a66fc28c6cac0b005746d97537fa85d9e40904efed29d"
+RFC6986_H512_M1 = (
+    "486f64c1917879417fef082b3381a4e211c324f074654c38823a7b76f830ad00"
+    "fa1fbae42b1285c0352f227524bc9ab16254288dd6863dccd5b9f54a1ad0541b"
+)
+RFC6986_H512_M2 = (
+    "28fbc9bada033b1460642bdcddb90c3fb3e56c497ccd0f62b8a2ad4935e85f03"
+    "7613966de4ee00531ae60f3b5a47f8dae06915d5f2f194996fcabf2622e6881e"
+)
+
+
+@pytest.mark.parametrize(
+    ("message", "hash_256", "hash_512"),
+    [
+        (RFC6986_M1, RFC6986_H256_M1, RFC6986_H512_M1),
+        (RFC6986_M2, RFC6986_H256_M2, RFC6986_H512_M2),
+    ],
+    ids=["M1-63-bytes", "M2-72-bytes"],
+)
+def test_p11_streebog_rfc6986_reference_vectors(message: str, hash_256: str, hash_512: str) -> None:
+    """ГОСТ Р 34.11-2012 обязан воспроизводить оба контрольных примера RFC 6986 без перестановки байт."""
+    data = bytes.fromhex(message)
+    assert gost_streebog256_hex(data) == hash_256
+    assert gost_streebog512_hex(data) == hash_512
+
+
+# Промежуточные значения примера 1 для 512-битной функции (RFC 6986, п. 10.1.1)
+RFC6986_EXAMPLE1_LPS_ZERO = (
+    "b383fc2eced4a574b383fc2eced4a574b383fc2eced4a574b383fc2eced4a574"
+    "b383fc2eced4a574b383fc2eced4a574b383fc2eced4a574b383fc2eced4a574"
+)
+RFC6986_EXAMPLE1_G_N = (
+    "fd102cf8812ccb1191ea34af21394f3817a86641445aa9a626488adb33738ebd"
+    "2754f6908cbbbac5d3ed0f522c50815c954135793fb1f5d905fee4736b3bdae2"
+)
+RFC6986_EXAMPLE1_G_0_N = (
+    "5c881fd924695cf196c2e4fec20d14b642026f2a0b1716ebaabb7067d4d59752"
+    "3d2db69d6d3794622147a14f19a66e7f9037e1d662d34501a8901a5de7771d7c"
+)
+
+
+def test_p11_streebog_rfc6986_intermediate_values() -> None:
+    """Пошаговая проверка таблицы LPS, дополнения сообщения и функции сжатия, а не только итога."""
+    from src.crypto import fstec_streebog_audit_logger as crypto
+
+    def as_int(hex_text: str) -> int:
+        return int.from_bytes(bytes.fromhex(hex_text), "big")
+
+    # Дополнение: m := 0^(511-|M1|) ‖ 1 ‖ M1
+    m = as_int("01" + RFC6986_M1)
+    # K := LPS(h (xor) N) = LPS(0^512)
+    assert crypto._lps(0) == as_int(RFC6986_EXAMPLE1_LPS_ZERO)
+    # g_N(h, m) при h = IV_512, N = 0^512
+    h = crypto._compress(crypto._IV_512, 0, m)
+    assert h == as_int(RFC6986_EXAMPLE1_G_N)
+    # N = |M1| = 504 бит; g_0(h, N)
+    h = crypto._compress(h, 0, 504)
+    assert h == as_int(RFC6986_EXAMPLE1_G_0_N)
+    # g_0(h, EPSILON) при EPSILON = m даёт хеш-код M1 для 512-битной функции
+    assert crypto._compress(h, 0, m).to_bytes(64, "big").hex() == RFC6986_H512_M1
+
+
+def test_p11_streebog_audit_chain_under_parallel_requests(monkeypatch: pytest.MonkeyPatch) -> None:
+    """
+    Endpoints шлюза выполняются в пуле потоков. Параллельные записи не должны ломать нумерацию
+    и сцепление журнала, а проверка (её вызывает GET /v1/health при каждом опросе) не должна
+    пересчитывать «Стрибог» для неизменившихся записей — и при этом находить любую подмену.
+    """
+    import threading
+
+    logger = FstecStreebogAuditLogger()
+    n_threads, per_thread = 8, 12
+    start = threading.Barrier(n_threads + 1)
+
+    def worker() -> None:
+        start.wait()
+        for i in range(per_thread):
+            logger.append_security_event(
+                actor="EPGU_INGRESS",
+                citizen_session_id="SESS-PARALLEL",
+                event_type="SMEV_APPEAL_PROCESSED",
+                severity="INFO",
+                payload_summary={"i": i},
+            )
+
+    threads = [threading.Thread(target=worker) for _ in range(n_threads)]
+    for thread in threads:
+        thread.start()
+    start.wait()
+    for thread in threads:
+        thread.join(timeout=120)
+    assert not any(thread.is_alive() for thread in threads)
+
+    records = logger.records
+    assert [rec.seq_id for rec in records] == list(range(1, n_threads * per_thread + 1))
+    assert logger.verify_chain_integrity()[0] is True
+
+    # Проверка не пересчитывает хеши неизменившихся записей: журнал уже вычислил дайджест при
+    # записи и находит его по ключу полей
+    recomputed: list[object] = []
+    original = logger._compute_record_streebog
+
+    def counting_compute(*args: object, **kwargs: object) -> str:
+        recomputed.append(args)
+        return original(*args, **kwargs)
+
+    monkeypatch.setattr(logger, "_compute_record_streebog", counting_compute)
+    assert logger.verify_chain_integrity()[0] is True
+    assert recomputed == []
+
+    # Подмена поля уже проверенной записи: ключ меняется, запись пересчитывается, подмена найдена
+    original_i = records[40].payload_summary["i"]
+    records[40].payload_summary["i"] = -1
+    ok, broken_seq, reason = logger.verify_chain_integrity()
+    assert (ok, broken_seq) == (False, 41)
+    assert "CWE-778" in reason
+    assert len(recomputed) == 1
+
+    # Поле возвращено — запись снова проходит проверку по ранее вычисленному дайджесту
+    records[40].payload_summary["i"] = original_i
+    assert logger.verify_chain_integrity()[0] is True
+    assert len(recomputed) == 1
+
+    # Подмена самого дайджеста в записи находится без пересчёта: поля не менялись
+    stored_hash = records[41].streebog256_hash
+    records[41].streebog256_hash = ("0" if stored_hash[0] != "0" else "1") + stored_hash[1:]
+    assert logger.verify_chain_integrity()[:2] == (False, 42)
+    assert len(recomputed) == 1
+    records[41].streebog256_hash = stored_hash
+    assert logger.verify_chain_integrity()[0] is True
 
 
 def test_p12_fastapi_gateway_metrics_and_endpoints() -> None:

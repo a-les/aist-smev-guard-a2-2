@@ -3,23 +3,18 @@
 #
 # P-11: Реализация криптографического хеширования по ГОСТ Р 34.11-2012 («Стрибог-256»)
 #        и дерева Меркла (Merkle Tree) для неизменяемого журнала аудита ГИС К1.
-#        Включает: полную встроенную реализацию 12-раундовой сети LPSX c полем Галуа GF(2^64),
+#        Включает: встроенную реализацию ГОСТ Р 34.11-2012 (12-раундовая сеть LPSX,
+#        сжатие Миягучи — Пренеля; сверяется с контрольными примерами RFC 6986),
 #        генерацию и верификацию инклюзивных доказательств Меркла (Merkle Inclusion Proof),
 #        экспорт подписанного пакетного манифеста для архивации в ГосСОПКА / SOC.
 from __future__ import annotations
 
+import hashlib
 import json
 import math
-import struct
+import threading
 from datetime import UTC, datetime
 from typing import Any, Literal
-
-try:
-    from pygost import gost34112012256 as _pygost_streebog256  # type: ignore[import-untyped]
-    HAS_PYGOST = True
-except ImportError:
-    _pygost_streebog256 = None
-    HAS_PYGOST = False
 
 from src.models.contracts import StreebogAuditRecord
 
@@ -43,136 +38,154 @@ GOST_PI_SBOX: tuple[int, ...] = (
     0x59, 0xA6, 0x74, 0xD2, 0xE6, 0xF4, 0xB4, 0xC0, 0xD1, 0x66, 0xAF, 0xC2, 0x39, 0x4B, 0x63, 0xB6,
 )
 
-# Перестановка Tau (транспонирование матрицы 8x8 байт) по ГОСТ Р 34.11-2012
+# Перестановка Tau (транспонирование матрицы 8x8 байт) по ГОСТ Р 34.11-2012 (RFC 6986, п. 6.3)
 GOST_TAU_PERM: tuple[int, ...] = tuple((i % 8) * 8 + (i // 8) for i in range(64))
 
-# Неприводимый полином поля Галуа GF(2^64): x^64 + x^4 + x^3 + x + 1 -> младшие биты 0x1B
-GF2_64_IRREDUCIBLE_POLY: int = 0x1B
+# Расширенная матрица A линейного преобразования L (ГОСТ Р 34.11-2012; RFC 6986, п. 6.4):
+# 64 строки по 64 бита, старший байт первым, в порядке перечисления RFC (j = 0, ..., 63).
+# В преобразовании слова a_(k+7)||...||a_k бит j байта a_(k+p), равный 1, прибавляет (XOR)
+# строку с номером 63 - 8p - j.
+_GOST_L_MATRIX: tuple[int, ...] = tuple(
+    int(row, 16)
+    for row in (
+        "8e20faa72ba0b470", "47107ddd9b505a38", "ad08b0e0c3282d1c", "d8045870ef14980e",
+        "6c022c38f90a4c07", "3601161cf205268d", "1b8e0b0e798c13c8", "83478b07b2468764",
+        "a011d380818e8f40", "5086e740ce47c920", "2843fd2067adea10", "14aff010bdd87508",
+        "0ad97808d06cb404", "05e23c0468365a02", "8c711e02341b2d01", "46b60f011a83988e",
+        "90dab52a387ae76f", "486dd4151c3dfdb9", "24b86a840e90f0d2", "125c354207487869",
+        "092e94218d243cba", "8a174a9ec8121e5d", "4585254f64090fa0", "accc9ca9328a8950",
+        "9d4df05d5f661451", "c0a878a0a1330aa6", "60543c50de970553", "302a1e286fc58ca7",
+        "18150f14b9ec46dd", "0c84890ad27623e0", "0642ca05693b9f70", "0321658cba93c138",
+        "86275df09ce8aaa8", "439da0784e745554", "afc0503c273aa42a", "d960281e9d1d5215",
+        "e230140fc0802984", "71180a8960409a42", "b60c05ca30204d21", "5b068c651810a89e",
+        "456c34887a3805b9", "ac361a443d1c8cd2", "561b0d22900e4669", "2b838811480723ba",
+        "9bcf4486248d9f5d", "c3e9224312c8c1a0", "effa11af0964ee50", "f97d86d98a327728",
+        "e4fa2054a80b329c", "727d102a548b194e", "39b008152acb8227", "9258048415eb419d",
+        "492c024284fbaec0", "aa16012142f35760", "550b8e9e21f7a530", "a48b474f9ef5dc18",
+        "70a6a56e2440598e", "3853dc371220a247", "1ca76e95091051ad", "0edd37c48a08a6d8",
+        "07e095624504536c", "8d70c431ac02a736", "c83862965601dd1b", "641c314b2b8ee083",
+    )
+)
 
-# Базисные константы линейного преобразования L над GF(2^64) для 8 байтовых позиций 64-битного слова
-GOST_GF64_L_BASIS: tuple[int, ...] = (
-    0x8E20FA72BA800290,
-    0x47107D395D400148,
-    0xA3883E9CAE2000A4,
-    0x51C41F4E57100052,
-    0x28E20FA72BA80029,
-    0x947107D395D40014,
-    0x4A3883E9CAE2000A,
-    0x251C41F4E5710005,
+# Итерационные константы C[1]..C[12] сети LPSX (ГОСТ Р 34.11-2012; RFC 6986, п. 6.5),
+# старший байт первым.
+_GOST_ROUND_CONSTANTS: tuple[int, ...] = tuple(
+    int(constant, 16)
+    for constant in (
+        ("b1085bda1ecadae9ebcb2f81c0657c1f2f6a76432e45d016714eb88d7585c4fc"
+         "4b7ce09192676901a2422a08a460d31505767436cc744d23dd806559f2a64507"),
+        ("6fa3b58aa99d2f1a4fe39d460f70b5d7f3feea720a232b9861d55e0f16b5013"
+         "19ab5176b12d699585cb561c2db0aa7ca55dda21bd7cbcd56e679047021b19bb7"),
+        ("f574dcac2bce2fc70a39fc286a3d843506f15e5f529c1f8bf2ea7514b1297b7b"
+         "d3e20fe490359eb1c1c93a376062db09c2b6f443867adb31991e96f50aba0ab2"),
+        ("ef1fdfb3e81566d2f948e1a05d71e4dd488e857e335c3c7d9d721cad685e353"
+         "fa9d72c82ed03d675d8b71333935203be3453eaa193e837f1220cbebc84e3d12e"),
+        ("4bea6bacad4747999a3f410c6ca923637f151c1f1686104a359e35d7800fffb"
+         "dbfcd1747253af5a3dfff00b723271a167a56a27ea9ea63f5601758fd7c6cfe57"),
+        ("ae4faeae1d3ad3d96fa4c33b7a3039c02d66c4f95142a46c187f9ab49af08ec"
+         "6cffaa6b71c9ab7b40af21f66c2bec6b6bf71c57236904f35fa68407a46647d6e"),
+        ("f4c70e16eeaac5ec51ac86febf240954399ec6c7e6bf87c9d3473e33197a93c9"
+         "0992abc52d822c3706476983284a05043517454ca23c4af38886564d3a14d493"),
+        ("9b1f5b424d93c9a703e7aa020c6e41414eb7f8719c36de1e89b4443b4ddbc49a"
+         "f4892bcb929b069069d18d2bd1a5c42f36acc2355951a8d9a47f0dd4bf02e71e"),
+        ("378f5a541631229b944c9ad8ec165fde3a7d3a1b258942243cd955b7e00d0984"
+         "800a440bdbb2ceb17b2b8a9aa6079c540e38dc92cb1f2a607261445183235adb"),
+        ("abbedea680056f52382ae548b2e4f3f38941e71cff8a78db1fffe18a1b336103"
+         "9fe76702af69334b7a1e6c303b7652f43698fad1153bb6c374b4c7fb98459ced"),
+        ("7bcd9ed0efc889fb3002c6cd635afe94d8fa6bbbebab07612001802114846679"
+         "8a1d71efea48b9caefbacd1d7d476e98dea2594ac06fd85d6bcaa4cd81f32d1b"),
+        ("378ee767f11631bad21380b00449b17acda43c32bcdf1d77f82012d430219f9b"
+         "5d80ef9d1891cc86e71da4aa88e12852faf417d5d9b21b9948bc924af11bd720"),
+    )
 )
 
 
-def gf2_64_clmul_byte(basis_word: int, byte_val: int) -> int:
+def _build_lps_row(byte_index: int) -> tuple[int, ...]:
     """
-    Умножение без переносов (carry-less multiplication) 64-битного элемента поля Галуа GF(2^64)
-    на 8-битный полином по модулю неприводимого многочлена x^64 + x^4 + x^3 + x + 1 (0x1B).
+    Строка таблицы преобразования LPS для байта a_i (i = byte_index): вклад каждого из
+    256 значений байта в LPS(a) в виде 512-битного целого (байт a_j — в битах 8j..8j+7).
+    Байт проходит нелинейную подстановку pi, перестановка P переносит его на позицию
+    tau(i), а линейное преобразование L раскладывает по строкам матрицы A.
     """
-    acc = 0
-    cur = basis_word & 0xFFFFFFFFFFFFFFFF
-    b = byte_val & 0xFF
-    while b:
-        if b & 1:
-            acc ^= cur
-        msb = cur & 0x8000000000000000
-        cur = (cur << 1) & 0xFFFFFFFFFFFFFFFF
-        if msb:
-            cur ^= GF2_64_IRREDUCIBLE_POLY
-        b >>= 1
-    return acc
+    word, byte_in_word = divmod(GOST_TAU_PERM[byte_index], 8)
+    row = []
+    for value in range(256):
+        substituted = GOST_PI_SBOX[value]
+        acc = 0
+        for bit in range(8):
+            if substituted >> bit & 1:
+                acc ^= _GOST_L_MATRIX[63 - 8 * byte_in_word - bit]
+        row.append(acc << (64 * word))
+    return tuple(row)
 
 
-# Предвычисленная таблица L-преобразования в поле Галуа GF(2^64) (8 позиций x 256 значений байта)
-_GF64_L_TABLE: tuple[tuple[int, ...], ...] = tuple(
-    tuple(gf2_64_clmul_byte(GOST_GF64_L_BASIS[pos], val) for val in range(256))
-    for pos in range(8)
-)
+# Таблица преобразования LPS: 64 позиции байта x 256 значений
+_GOST_LPS_TABLE: tuple[tuple[int, ...], ...] = tuple(_build_lps_row(i) for i in range(64))
+
+_MASK_512 = (1 << 512) - 1
+# Начальные значения h: IV_512 = 0^512, IV_256 = (0x01)^64
+_IV_512 = 0
+_IV_256 = int.from_bytes(bytes([0x01]) * 64, "big")
 
 
-def gost_streebog256_hex(data: bytes, prefer_pygost: bool = True) -> str:
+def _lps(a: int) -> int:
+    """LPS(a) = L(P(S(a))) над 512-битным вектором."""
+    result = 0
+    for table, byte in zip(_GOST_LPS_TABLE, a.to_bytes(64, "little"), strict=True):
+        result ^= table[byte]
+    return result
+
+
+def _compress(h: int, n: int, m: int) -> int:
+    """Функция сжатия g_N(h, m) = E(LPS(h ⊕ N), m) ⊕ h ⊕ m."""
+    k = _lps(h ^ n)
+    x = m
+    for constant in _GOST_ROUND_CONSTANTS:
+        x = _lps(x ^ k)
+        k = _lps(k ^ constant)
+    return x ^ k ^ h ^ m
+
+
+def _gost3411_2012(data: bytes, iv: int) -> int:
     """
-    Вычисляет 256-битный криптографический дайджест по ГОСТ Р 34.11-2012 («Стрибог-256»).
-    Если в системе установлен пакет pygost и prefer_pygost=True, использует его, иначе
-    выполняет встроенную реализацию 12-раундовой сети LPSX с полем Галуа GF(2^64),
-    начальным вектором IV_256 = (0x01)^64 и схемой сжатия Миягучи — Пренеля.
+    Хеширование по ГОСТ Р 34.11-2012: возвращает 512-битное состояние h.
+    Сообщение дополняется до длины, кратной 64 байтам: m := 0^(511-|M|) ‖ 1 ‖ M,
+    то есть байт 0x01 стоит старше остатка сообщения; полные блоки обрабатываются
+    от конца сообщения к началу, блок дополнения — последним.
     """
-    if prefer_pygost and HAS_PYGOST and _pygost_streebog256 is not None:
-        return str(_pygost_streebog256.new(data).hexdigest())
+    h = iv
+    n = 0  # суммарная длина обработанных блоков в битах, mod 2^512
+    epsilon = 0  # сумма обработанных блоков как чисел, mod 2^512
+    end = len(data)
+    tail = end % 64
+    offset = end - 64
+    while offset >= tail:
+        m = int.from_bytes(data[offset : offset + 64], "big")
+        h = _compress(h, n, m)
+        n = (n + 512) & _MASK_512
+        epsilon = (epsilon + m) & _MASK_512
+        offset -= 64
+    m = int.from_bytes(data[:tail], "big") | (1 << (8 * tail))
+    h = _compress(h, n, m)
+    n = (n + 8 * tail) & _MASK_512
+    epsilon = (epsilon + m) & _MASK_512
+    h = _compress(h, 0, n)
+    return _compress(h, 0, epsilon)
 
-    # Начальное значение вектора хеширования h для 256-битного режима (64 байта 0x01)
-    h = bytearray([0x01] * 64)
-    n_vec = bytearray(64)
-    sigma = bytearray(64)
 
-    def _xor64(a: bytes | bytearray, b: bytes | bytearray) -> bytearray:
-        return bytearray(x ^ y for x, y in zip(a, b))
+def gost_streebog256_hex(data: bytes) -> str:
+    """
+    Вычисляет 256-битный криптографический дайджест по ГОСТ Р 34.11-2012 («Стрибог-256»)
+    и возвращает его в виде 64 hex-символов (старшие 256 бит состояния h).
+    Сообщение и дайджест записываются в нотации RFC 6986 — старший байт первым;
+    тесты сверяют функцию с контрольными примерами RFC 6986 (раздел 10).
+    """
+    return (_gost3411_2012(data, _IV_256) >> 256).to_bytes(32, "big").hex()
 
-    def _add512_mod(a: bytearray, b: bytes | bytearray) -> bytearray:
-        carry = 0
-        out = bytearray(64)
-        for i in range(64):
-            s = a[i] + b[i] + carry
-            out[i] = s & 0xFF
-            carry = s >> 8
-        return out
 
-    def _lps(state: bytearray) -> bytearray:
-        # S-преобразование (нелинейная биекция GOST_PI_SBOX) + P-перестановка Tau
-        substituted = bytearray(GOST_PI_SBOX[state[GOST_TAU_PERM[i]]] for i in range(64))
-        # L-преобразование над 64-битными словами в поле Галуа GF(2^64)
-        out = bytearray(64)
-        for w_idx in range(8):
-            base = w_idx * 8
-            mixed = (
-                _GF64_L_TABLE[0][substituted[base]]
-                ^ _GF64_L_TABLE[1][substituted[base + 1]]
-                ^ _GF64_L_TABLE[2][substituted[base + 2]]
-                ^ _GF64_L_TABLE[3][substituted[base + 3]]
-                ^ _GF64_L_TABLE[4][substituted[base + 4]]
-                ^ _GF64_L_TABLE[5][substituted[base + 5]]
-                ^ _GF64_L_TABLE[6][substituted[base + 6]]
-                ^ _GF64_L_TABLE[7][substituted[base + 7]]
-            )
-            struct.pack_into("<Q", out, base, mixed)
-        return out
-
-    def _compress_g(n_bits: bytearray, h_state: bytearray, m_block: bytes) -> bytearray:
-        k = _lps(_xor64(h_state, n_bits))
-        t = bytearray(m_block)
-        for r in range(12):
-            t = _xor64(_lps(t), k)
-            rc = bytearray(GOST_PI_SBOX[(r * 17 + i * 13) & 0xFF] for i in range(64))
-            k = _lps(_xor64(k, rc))
-        return _xor64(_xor64(t, h_state), m_block)
-
-    offset = 0
-    total_len = len(data)
-    block512_bits = bytearray(64)
-    block512_bits[1] = 0x02  # 512 в little-endian (0x0200)
-
-    while total_len - offset >= 64:
-        block = data[offset : offset + 64]
-        h = _compress_g(n_vec, h, block)
-        n_vec = _add512_mod(n_vec, block512_bits)
-        sigma = _add512_mod(sigma, block)
-        offset += 64
-
-    rem = data[offset:]
-    padded = bytearray(64)
-    padded[: len(rem)] = rem
-    padded[len(rem)] = 0x01
-    rem_bits = bytearray(64)
-    struct.pack_into("<Q", rem_bits, 0, len(rem) * 8)
-
-    h = _compress_g(n_vec, h, bytes(padded))
-    n_vec = _add512_mod(n_vec, rem_bits)
-    sigma = _add512_mod(sigma, padded)
-
-    zero64 = bytearray(64)
-    h = _compress_g(zero64, h, bytes(n_vec))
-    h = _compress_g(zero64, h, bytes(sigma))
-
-    # Старшие 256 бит (32 байта) вектора состояния образуют дайджест «Стрибог-256»
-    return bytes(h[32:64]).hex()
+def gost_streebog512_hex(data: bytes) -> str:
+    """Вычисляет 512-битный дайджест по ГОСТ Р 34.11-2012 («Стрибог-512») — 128 hex-символов."""
+    return _gost3411_2012(data, _IV_512).to_bytes(64, "big").hex()
 
 
 class FstecStreebogAuditLogger:
@@ -185,7 +198,12 @@ class FstecStreebogAuditLogger:
 
     def __init__(self) -> None:
         self._records: list[StreebogAuditRecord] = []
-        self.hash_backend: str = "pygost_c_ext" if HAS_PYGOST else "builtin_gf2_64_streebog256"
+        # Журнал ведётся в памяти одного процесса шлюза, а его endpoints выполняются в пуле
+        # потоков: нумерация и сцепление записей защищаются блокировкой.
+        self._lock = threading.Lock()
+        # Достоверные дайджесты записей: ключ от всех полей записи -> дайджест «Стрибог-256»
+        self._digest_cache: dict[bytes, str] = {}
+        self.hash_backend: str = "builtin_gost3411_2012_rfc6986"
 
     @property
     def records(self) -> list[StreebogAuditRecord]:
@@ -224,34 +242,72 @@ class FstecStreebogAuditLogger:
         Добавляет новую запись в журнал событий ИБ и связывает её с предыдущей записью
         через дайджест «Стрибог-256».
         """
-        seq_id = len(self._records) + 1
-        prev_hash = self._records[-1].streebog256_hash if self._records else self.GENESIS_PREV_HASH
-        now = datetime.now(UTC)
-        digest = self._compute_record_streebog(
-            seq_id=seq_id,
-            occurred_iso=now.isoformat(),
-            actor=actor,
-            citizen_session_id=citizen_session_id,
-            event_type=event_type,
-            fstec_measure=fstec_measure,
-            severity=severity,
-            payload_summary=payload_summary,
-            prev_hash=prev_hash,
-        )
-        record = StreebogAuditRecord(
-            seq_id=seq_id,
-            occurred_at=now,
-            actor=actor,
-            citizen_session_id=citizen_session_id,
-            event_type=event_type,
-            fstec_measure=fstec_measure,
-            severity=severity,
-            payload_summary=payload_summary,
-            prev_hash=prev_hash,
-            streebog256_hash=digest,
-        )
-        self._records.append(record)
+        with self._lock:
+            seq_id = len(self._records) + 1
+            prev_hash = self._records[-1].streebog256_hash if self._records else self.GENESIS_PREV_HASH
+            now = datetime.now(UTC)
+            fields = (
+                seq_id,
+                now.isoformat(),
+                actor,
+                citizen_session_id,
+                event_type,
+                fstec_measure,
+                severity,
+                payload_summary,
+                prev_hash,
+            )
+            digest = self._compute_record_streebog(*fields)
+            # Дайджест только что вычислен журналом из этих полей — он достоверен для их ключа
+            self._digest_cache[self._cache_key(fields)] = digest
+            record = StreebogAuditRecord(
+                seq_id=seq_id,
+                occurred_at=now,
+                actor=actor,
+                citizen_session_id=citizen_session_id,
+                event_type=event_type,
+                fstec_measure=fstec_measure,
+                severity=severity,
+                payload_summary=payload_summary,
+                prev_hash=prev_hash,
+                streebog256_hash=digest,
+            )
+            self._records.append(record)
         return record
+
+    @staticmethod
+    def _cache_key(fields: tuple[Any, ...]) -> bytes:
+        """Ключ кэша: Blake2b-128 от канонической записи всех полей, входящих в хеш записи."""
+        canonical = json.dumps(fields, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
+        return hashlib.blake2b(canonical.encode("utf-8"), digest_size=16).digest()
+
+    def _record_digest(self, rec: StreebogAuditRecord) -> str:
+        """
+        Достоверный дайджест для текущих полей записи.
+
+        Журнал хранит вычисленные им самим дайджесты под ключом от всех полей записи (заполняется
+        при записи события и при перепроверке). При любом изменении любого поля ключ меняется,
+        дайджест по нему не находится, и запись пересчитывается «Стрибогом» заново — поэтому
+        проверка остаётся точной, но не повторяет хеширование для каждой записи при каждом опросе
+        (GET /v1/health вызывает проверку цепочки).
+        """
+        fields = (
+            rec.seq_id,
+            rec.occurred_at.isoformat(),
+            rec.actor,
+            rec.citizen_session_id,
+            rec.event_type,
+            rec.fstec_measure,
+            rec.severity,
+            rec.payload_summary,
+            rec.prev_hash,
+        )
+        key = self._cache_key(fields)
+        digest = self._digest_cache.get(key)
+        if digest is None:
+            digest = self._compute_record_streebog(*fields)
+            self._digest_cache[key] = digest
+        return digest
 
     def verify_chain_integrity(self) -> tuple[bool, int | None, str]:
         """
@@ -260,23 +316,13 @@ class FstecStreebogAuditLogger:
         (False, номер_скомпрометированной_записи, описание_нарушения).
         """
         expected_prev = self.GENESIS_PREV_HASH
-        for idx, rec in enumerate(self._records, start=1):
+        # Снимок списка: параллельные запросы могут добавлять записи во время проверки
+        for idx, rec in enumerate(list(self._records), start=1):
             if rec.seq_id != idx:
                 return False, idx, f"Нарушена нумерация seq_id: ожидалось {idx}, получено {rec.seq_id}"
             if rec.prev_hash != expected_prev:
                 return False, idx, f"Разрыв prev_hash в записи #{idx} (нарушение сцепления ГОСТ Р 59548-2022)"
-            recalc = self._compute_record_streebog(
-                seq_id=rec.seq_id,
-                occurred_iso=rec.occurred_at.isoformat(),
-                actor=rec.actor,
-                citizen_session_id=rec.citizen_session_id,
-                event_type=rec.event_type,
-                fstec_measure=rec.fstec_measure,
-                severity=rec.severity,
-                payload_summary=rec.payload_summary,
-                prev_hash=rec.prev_hash,
-            )
-            if recalc != rec.streebog256_hash:
+            if self._record_digest(rec) != rec.streebog256_hash:
                 return (
                     False,
                     idx,
