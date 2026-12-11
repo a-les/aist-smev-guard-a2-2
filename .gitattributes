@@ -1,0 +1,5 @@
+# Принудительные окончания строк LF для скриптов, NixOS-конфигов и SQL при работе из Windows
+*.sh text eol=lf
+*.nix text eol=lf
+*.sql text eol=lf
+*.py text eol=lf

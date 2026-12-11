@@ -40,6 +40,7 @@ htmlcov/
 # Checkpoints and Datasets
 data/curated_a22/
 data/synth_gov_15k/
+data/synth_59fz_pii_and_attacks_15k.jsonl
 checkpoints/
 
 # IDE
