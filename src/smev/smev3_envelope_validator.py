@@ -174,7 +174,12 @@ class Smev3EnvelopeValidator:
         Распознаёт стандартные IPv4/IPv6-адреса, целочисленные 32-битные IP (например, 182255640 -> 10.221.0.24),
         шестнадцатеричные IP-литералы (0x7f000001 -> 127.0.0.1, 0x0a.0xdd.0x00.0x18) и октальные формы.
         """
-        clean_host = host.split(":")[0].strip("[]")
+        raw_stripped = host.strip("[]")
+        try:
+            return ipaddress.ip_address(raw_stripped)
+        except ValueError:
+            pass
+        clean_host = raw_stripped.split(":")[0] if raw_stripped.count(":") <= 1 else raw_stripped
         # 1. Десятичное число (32-bit integer)
         if clean_host.isdigit():
             val = int(clean_host)

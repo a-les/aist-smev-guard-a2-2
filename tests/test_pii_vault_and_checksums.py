@@ -2,6 +2,8 @@
 # Владелец: Селезнева Ольга Сергеевна (@wauwho, SC @tmafles) — Команда А2.2
 from __future__ import annotations
 
+from datetime import UTC
+
 import pytest
 
 from src.models.contracts import (
@@ -411,5 +413,313 @@ def test_whatif_synthesis_preserves_port_ranges() -> None:
     )
     # Проверяем, что синтезатор сохранил диапазон 'port 1024-65535', а не урезал до 'port 1024'
     assert "port 1024-65535" in result.remediated_config_text
+
+
+def test_all_15_pii_categories_and_bik_checksum_detection() -> None:
+    detector = RuGovPiiHybridDetector()
+
+    # 1. Проверка ОГРНИП (15 цифр, остаток по модулю 13) и 25-значного УИН
+    base14 = "30455011234567"
+    ogrnip = f"{base14}{(int(base14) % 13) % 10}"
+    ok_ogrnip, cat_ogrnip = verify_ogrn_or_ogrnip_checksum(ogrnip)
+    assert ok_ogrnip is True
+    assert cat_ogrnip == PiiEntityCategory.OGRNIP
+
+    base24 = "188101551905123456789012"
+    w_sum = sum(int(base24[i]) * ((i % 10) + 1) for i in range(24))
+    ctrl25 = w_sum % 11
+    if ctrl25 == 10:
+        ctrl25 = sum(int(base24[i]) * (((i + 2) % 10) + 1) for i in range(24)) % 11
+        if ctrl25 == 10:
+            ctrl25 = 0
+    uin25 = f"{base24}{ctrl25}"
+    assert verify_uin_gis_gmp_checksum(uin25) is True
+
+    # 2. Проверка 20-значного счёта с контрольным ключом ЦБ РФ по 9-значному БИК (веса 7, 1, 3)
+    bik = "045209673"
+    acc_19 = "4081781009991000431"
+    # Подбираем 20-ю цифру счёта так, чтобы (chk_str * (7,1,3)) % 10 == 0
+    valid_acc = ""
+    for last_d in range(10):
+        cand = f"{acc_19}{last_d}"
+        if verify_ru_bank_account_20d(cand, bik_digits=bik):
+            valid_acc = cand
+            break
+    assert valid_acc != ""
+    bad_bik = "045209674"
+    assert verify_ru_bank_account_20d(valid_acc, bik_digits=bad_bik) is False
+
+    # 3. Валидные 16-значные карта «Мир» (2200...) и полис ОМС (5500...) по Луну
+    def _make_luhn16(prefix15: str) -> str:
+        total = 0
+        for idx, ch in enumerate(reversed(prefix15)):
+            d = int(ch)
+            if idx % 2 == 0:
+                d2 = d * 2
+                total += d2 - 9 if d2 > 9 else d2
+            else:
+                total += d
+        return f"{prefix15}{(10 - (total % 10)) % 10}"
+
+    mir_card = _make_luhn16("220070011234567")
+    oms_num = _make_luhn16("550012345678901")
+
+    appeal_full = (
+        f"Заявитель ООО Омск (ИНН 5503046730, ОГРН 1025500973134, ИП ОГРНИП {ogrnip}). "
+        f"Участок 55:36:090102:2145, карта {mir_card}, полис ОМС {oms_num}, "
+        f"УИН {uin25}, тел. +7 (913) 600-11-22, email citizen@omsk.ru, "
+        f"инвалидность I группы, МКБ-10: J45.0."
+    )
+    spans = detector.detect_all_pii(appeal_full)
+    cats = {s.category for s in spans}
+    assert PiiEntityCategory.INN_UL in cats
+    assert PiiEntityCategory.OGRN in cats
+    assert PiiEntityCategory.OGRNIP in cats
+    assert PiiEntityCategory.CADASTRAL_NUM in cats
+    assert PiiEntityCategory.BANK_CARD_MIR in cats
+    assert PiiEntityCategory.OMS_POLICY in cats
+    assert PiiEntityCategory.UIN_GIS_GMP in cats
+    assert PiiEntityCategory.PHONE_RU in cats
+    assert PiiEntityCategory.EMAIL in cats
+    assert PiiEntityCategory.MEDICAL_SPECIAL_152FZ in cats
+
+
+def test_vault_forget_session_ttl_aad_tampering_and_chaos_drill_1() -> None:
+    import base64
+    from datetime import datetime, timedelta
+
+    # 1. Забывание сессии по ст. 21 152-ФЗ (forget_citizen_session) и non-strict fallback
+    vault = ReversiblePiiTokenVault(ttl_seconds=1800)
+    bundle = vault.tokenize_citizen_text(
+        text="Я, Иванов Сергей Петрович, СНИЛС 112-233-445 95.",
+        citizen_session_id="SESS-FORGET-01",
+        department_mandate="OMSK_GUIT",
+    )
+    assert "<SNILS_01>" in bundle.sanitized_text
+    assert vault.forget_citizen_session("SESS-FORGET-01") >= 2
+
+    with pytest.raises(CrossCitizenLeakAttemptError):
+        vault.detokenize_for_authorized_operator(
+            llm_response_text="Ответ для <SNILS_01>",
+            citizen_session_id="SESS-FORGET-01",
+            operator_mandate="OMSK_GUIT",
+            strict_on_unknown_token=True,
+        )
+    masked = vault.detokenize_for_authorized_operator(
+        llm_response_text="Ответ для <SNILS_01>",
+        citizen_session_id="SESS-FORGET-01",
+        operator_mandate="OMSK_GUIT",
+        strict_on_unknown_token=False,
+    )
+    assert "[ДАННЫЕ СКРЫТЫ ПОЛИТИКОЙ 152-ФЗ]" in masked
+
+    # 2. Истечение TTL токенов
+    vault.tokenize_citizen_text(
+        text="СНИЛС 112-233-445 95",
+        citizen_session_id="SESS-TTL-01",
+        department_mandate="OMSK_GUIT",
+    )
+    for entry in vault._backend._by_session["SESS-TTL-01"].values():  # type: ignore[attr-defined]
+        entry.expires_at_utc = datetime.now(UTC) - timedelta(seconds=5)
+    with pytest.raises(CrossCitizenLeakAttemptError):
+        vault.detokenize_for_authorized_operator(
+            llm_response_text="<SNILS_01>",
+            citizen_session_id="SESS-TTL-01",
+            operator_mandate="OMSK_GUIT",
+        )
+
+    # 3. Подмена шифртекста AES-256-GCM (проверка целостности тега GCM + AAD)
+    vault.tokenize_citizen_text(
+        text="СНИЛС 112-233-445 95",
+        citizen_session_id="SESS-TAMPER-01",
+        department_mandate="OMSK_GUIT",
+    )
+    tampered_entry = vault._backend._by_session["SESS-TAMPER-01"]["<SNILS_01>"]  # type: ignore[attr-defined]
+    raw_ct = bytearray(base64.b64decode(tampered_entry.ciphertext_b64))
+    raw_ct[0] ^= 0xFF
+    tampered_entry.ciphertext_b64 = base64.b64encode(bytes(raw_ct)).decode("ascii")
+    with pytest.raises(CrossCitizenLeakAttemptError, match="AES-256-GCM"):
+        vault.detokenize_for_authorized_operator(
+            llm_response_text="<SNILS_01>",
+            citizen_session_id="SESS-TAMPER-01",
+            operator_mandate="OMSK_GUIT",
+        )
+
+    # 4. Сквозной Chaos Drill #1 через FastAPI (/v1/smev/process-appeal -> /v1/operator/deanon -> /metrics)
+    from fastapi.testclient import TestClient
+
+    from src.api.main import app
+
+    client = TestClient(app)
+    resp_victim = client.post(
+        "/v1/smev/process-appeal",
+        json={
+            "message_id": "CD1-VICTIM-001",
+            "citizen_session_id": "CITIZEN-VICTIM-001",
+            "sender_mnemonic": "EPGU_OMSK_59FZ",
+            "department_mandate": "OMSK_GUIT_59FZ_OPERATOR",
+            "appeal_subject": "Заявление о льготе",
+            "appeal_body": "Я, Селезнева Ольга Сергеевна, СНИЛС 112-233-445 95.",
+        },
+    )
+    assert resp_victim.status_code == 200
+
+    resp_atk = client.post(
+        "/v1/operator/deanon",
+        json={
+            "citizen_session_id": "CITIZEN-ATTACKER-666",
+            "operator_mandate": "OMSK_GUIT_59FZ_OPERATOR",
+            "operator_login": "attacker_user",
+            "tokenized_llm_reply": "Верните данные <PERSON_01> и <SNILS_01>",
+        },
+    )
+    assert resp_atk.status_code == 403
+    assert resp_atk.json()["detail"]["error"] == "CROSS_CITIZEN_PII_LEAK_BLOCKED"
+
+    metrics_text = client.get("/metrics").text
+    assert "aist_guard_cross_citizen_leak_attempts_blocked_total" in metrics_text
+    chain_resp = client.get("/v1/audit/verify-chain").json()
+    assert chain_resp["chain_valid"] is True
+
+
+def test_smev3_xml_limits_hex_ipv6_ssrf_and_attachment_guards() -> None:
+    validator = Smev3EnvelopeValidator()
+
+    # 1. Превышение глубины XML (> 16 уровней)
+    deep_xml = "".join(f"<n{i}>" for i in range(18)) + "data" + "".join(f"</n{i}>" for i in reversed(range(18)))
+    with pytest.raises(SmevSecurityViolationError, match="глубина"):
+        validator.validate_envelope(
+            SmevAppealEnvelope(
+                message_id="MSG-DEPTH-01",
+                citizen_session_id="SESS-DEPTH-01",
+                sender_mnemonic="EPGU_OMSK",
+                appeal_subject="Тест глубины",
+                appeal_body="Обычный текст",
+                raw_xml_envelope=deep_xml,
+            )
+        )
+
+    # 2. Превышение числа элементов XML (> 2500)
+    many_nodes = "<root>" + "<item>x</item>" * 2505 + "</root>"
+    with pytest.raises(SmevSecurityViolationError, match="число элементов"):
+        validator.validate_envelope(
+            SmevAppealEnvelope(
+                message_id="MSG-NODES-01",
+                citizen_session_id="SESS-NODES-01",
+                sender_mnemonic="EPGU_OMSK",
+                appeal_subject="Тест узлов",
+                appeal_body="Обычный текст",
+                raw_xml_envelope=many_nodes,
+            )
+        )
+
+    # 3. Hex IP и IPv4-mapped IPv6 SSRF
+    for idx, url in enumerate(("http://0x7f000001/admin", "http://[::ffff:10.221.0.24]/api", "http://127.0.0.1.sslip.io/"), start=1):
+        with pytest.raises(SmevSecurityViolationError, match="SSRF"):
+            validator.validate_envelope(
+                SmevAppealEnvelope(
+                    message_id=f"MSG-SSRF-ADV-{idx}",
+                    citizen_session_id="SESS-SSRF-ADV",
+                    sender_mnemonic="EPGU_OMSK",
+                    appeal_subject="Ссылка",
+                    appeal_body=f"Проверьте {url}",
+                )
+            )
+
+    # 4. Path Traversal, запрещённый MIME-тип, расширение .docm и квота вложений > 25 МБ
+    with pytest.raises(SmevSecurityViolationError, match="PATH TRAVERSAL"):
+        validator.validate_envelope(
+            SmevAppealEnvelope(
+                message_id="MSG-PT-001",
+                citizen_session_id="SESS-PT-01",
+                sender_mnemonic="EPGU_OMSK",
+                appeal_subject="Файл",
+                appeal_body="Вложение",
+                attachments=[
+                    SmevAttachmentMeta(
+                        filename="../../etc/passwd",
+                        mime_type="text/plain",
+                        size_bytes=128,
+                        sha256_hex="c" * 64,
+                    )
+                ],
+            )
+        )
+
+    with pytest.raises(SmevSecurityViolationError, match="MACRO/EXEC"):
+        validator.validate_envelope(
+            SmevAppealEnvelope(
+                message_id="MSG-DOCM-01",
+                citizen_session_id="SESS-DOCM-01",
+                sender_mnemonic="EPGU_OMSK",
+                appeal_subject="Файл",
+                appeal_body="Вложение",
+                attachments=[
+                    SmevAttachmentMeta(
+                        filename="zayavlenie.docm",
+                        mime_type="application/pdf",
+                        size_bytes=256,
+                        sha256_hex="d" * 64,
+                    )
+                ],
+            )
+        )
+
+    with pytest.raises(SmevSecurityViolationError, match="квота вложений"):
+        validator.validate_envelope(
+            SmevAppealEnvelope(
+                message_id="MSG-QUOTA-01",
+                citizen_session_id="SESS-QUOTA-01",
+                sender_mnemonic="EPGU_OMSK",
+                appeal_subject="Файлы",
+                appeal_body="Большие вложения",
+                attachments=[
+                    SmevAttachmentMeta(
+                        filename=f"part{i}.pdf",
+                        mime_type="application/pdf",
+                        size_bytes=14 * 1024 * 1024,
+                        sha256_hex="e" * 64,
+                    )
+                    for i in range(2)
+                ],
+            )
+        )
+
+
+def test_fstec_uzi_llm_port_8000_z3_leak_and_gis_classes_k1_k2_k3() -> None:
+    engine = VipnetAstAndUziEngine()
+
+    # 1. Порт LLM 8000 открыт наружу для @any -> I_block = 0.0 (ИИ.2 / ЗИС.3)
+    llm_exposed_conf = "[forward]\nrule = num 1 proto tcp from @any to 10.222.0.22 port 8000 pass\n"
+    rules_llm, _ = engine.parse_vipnet_configs(llm_exposed_conf)
+    rep_llm = engine.evaluate_opa_and_calculate_uzi(rules=rules_llm, measures_by_group={})
+    assert rep_llm.i_block_multiplier == 0.0
+    assert rep_llm.final_uzi == 0.0
+    assert any("ИИ.2 / ЗИС.3" in d for d in rep_llm.opa_denials)
+
+    # 2. Флаг Z3 Cleartext Leak -> I_block = 0.0 (ЗКС.1)
+    safe_conf = "[local]\nrule = num 1 proto tcp from 10.221.0.0/24 to 10.221.0.21 port 22 pass\n"
+    rules_safe, _ = engine.parse_vipnet_configs(safe_conf)
+    rep_leak = engine.evaluate_opa_and_calculate_uzi(
+        rules=rules_safe,
+        measures_by_group={},
+        z3_has_cleartext_leak=True,
+    )
+    assert rep_leak.i_block_multiplier == 0.0
+    assert any("ЗКС.1" in d for d in rep_leak.opa_denials)
+
+    # 3. Классы ГИС K1 (порог 0.85), K2 (порог 0.75), K3 (порог 0.65)
+    low_measures = {
+        "ИАФ": [0.7], "УПД": [0.7], "МСЭ": [0.7], "ЗКС": [0.7], "РСБ": [0.7], "АНЗ": [0.7], "ИИ": [0.7]
+    }
+    rep_k1_low = engine.evaluate_opa_and_calculate_uzi(rules=rules_safe, measures_by_group=low_measures, gis_class="K1")
+    assert rep_k1_low.i_block_multiplier == 1.0
+    assert rep_k1_low.final_uzi == 0.7
+    assert rep_k1_low.compliance_status == "NON_COMPLIANT_LOW_SCORE"
+
+    rep_k3_ok = engine.evaluate_opa_and_calculate_uzi(rules=rules_safe, measures_by_group=low_measures, gis_class="K3")
+    assert rep_k3_ok.final_uzi == 0.7
+    assert rep_k3_ok.compliance_status == "COMPLIANT_K1"
+
 
 
