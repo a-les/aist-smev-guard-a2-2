@@ -59,7 +59,9 @@
       User = "aistguard";
       Group = "aistguard";
       WorkingDirectory = "/var/lib/aist-smev-guard";
-      ExecStart = "${pkgs.uv}/bin/uv run uvicorn src.api.main:app --host 0.0.0.0 --port 8080 --workers 2";
+      # Ровно один воркер: хранилище токенов, журнал аудита и метрики — объекты памяти процесса.
+      # С --workers 2 запрос «обращение -> детокенизация» попадает в чужой воркер и отклоняется (403).
+      ExecStart = "${pkgs.uv}/bin/uv run uvicorn src.api.main:app --host 0.0.0.0 --port 8080 --workers 1";
       Restart = "always";
       RestartSec = "3s";
       NoNewPrivileges = true;

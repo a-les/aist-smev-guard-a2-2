@@ -11,8 +11,9 @@
 #                         создаёт установочную ВМ VMID 9001 и стартует её (установка NixOS
 #                         завершается вручную в noVNC-консоли, затем — finalize-template);
 #   import-iso <file>   — офлайн-путь №1 (рекомендован при мёртвом канале): установочная ISO,
-#                         заранее скачанная на машине с интернетом, переносится на USB и
-#                         копируется в /var/lib/vz/template/iso; далее — как в bootstrap;
+#                         заранее скачанная на машине с интернетом, переносится на узел по scp
+#                         (scripts/a2_2_laptop_iso_push.sh deploy — с ноутбука в сети лаборатории)
+#                         или на USB и копируется в /var/lib/vz/template/iso; далее — как в bootstrap;
 #   import-template <f> — офлайн-путь №2: готовый qcow2 из nix build build-vm (flake.nix),
 #                         шаблон создаётся полностью автоматически, консоль не нужна;
 #   finalize-template   — останавливает установочную ВМ 9001, отключает ISO и превращает её
@@ -32,6 +33,18 @@
 #     при пороге < 10 КБ/с отправляет за ISO на другую машину (import-iso);
 #   3) в /proc/cmdline нет intel_iommu=on, RTX 5080 занята nouveau, а не vfio-pci -> iommu-prep +
 #      однократная перезагрузка гипервизора (внепланово не выполняется никогда).
+#
+# Статус проверки: синтаксис проверен (bash -n), но НИ ОДИН режим не выполнялся на реальном pve-14 —
+# первый прогон начинайте с preflight и читайте вывод до конца.
+# Границы скрипта (чтобы не было ложных ожиданий после provision):
+#   * provision создаёт и запускает клоны шаблона, но НЕ применяет к ним конфигурации
+#     nixosConfigurations.vm-221..225 из flake.nix — для этого нужны репозиторий внутри ВМ и доступ
+#     из ВМ к cache.nixos.org (с узла он недоступен, см. блокер 2);
+#   * ipconfig0/sshkeys (cloud-init) и «qm agent» на такой NixOS не действуют: в minimal-ISO нет ни
+#     cloud-init, ни qemu-guest-agent, и конфигурации flake их не включают. Адреса 10.221.0.21..25
+#     заданы в flake.nix (networking.interfaces.eth0), поэтому сетью ВМ обеспечивают только
+#     конфигурации flake — либо вручную через консоль;
+#   * без IOMMU/VFIO ВМ 221 запускается без RTX 5080 (проброс не подключается).
 set -euo pipefail
 
 PVE_NODE="${PVE_NODE:-pc-14}"
@@ -44,10 +57,12 @@ GPU_PCI_SHORT="${RTX5080_PCI_ADDR#0000:}"           # 01:00 (матчит обе
 SSH_PUBKEY_FILE="${SSH_PUBKEY_FILE:-/root/.ssh/authorized_keys}"
 ISO_DIR="${ISO_DIR:-/var/lib/vz/template/iso}"
 NIXOS_CHANNEL_URL="${NIXOS_CHANNEL_URL:-https://channels.nixos.org/nixos-25.11}"
+NIXOS_CACHE_URL="${NIXOS_CACHE_URL:-https://cache.nixos.org/nix-cache-info}"
 DEBIAN_MIRROR_URL="${DEBIAN_MIRROR_URL:-https://deb.debian.org/debian/dists/bookworm/Release}"
 CHANNEL_SAMPLE_SECONDS="${CHANNEL_SAMPLE_SECONDS:-5}"
 CHANNEL_MIN_BYTES_PER_SEC="${CHANNEL_MIN_BYTES_PER_SEC:-10240}"   # 10 КБ/с — нижний порог живого канала
 ALLOW_REBOOT="${ALLOW_REBOOT:-0}"
+VM_WAIT_SECONDS="${VM_WAIT_SECONDS:-45}"   # ожидание guest agent / SSH на каждом клоне
 
 log_info() {
     printf "\033[1;34m[A2.2-PROVISION]\033[0m %s\n" "$1"
@@ -68,13 +83,27 @@ check_root() {
     fi
 }
 
-# Замер средней скорости загрузки (байт/с) за CHANNEL_SAMPLE_SECONDS; 0 при недоступности.
-http_sample_speed() {
-    local url="$1"
-    local speed
-    speed="$(curl -LsS -o /dev/null --max-time "${CHANNEL_SAMPLE_SECONDS}" \
-        -w '%{speed_download}' "${url}" 2>/dev/null)" || true
-    printf '%s' "${speed:-0}"
+# HTTP-статус ресурса и средняя скорость загрузки (байт/с) за CHANNEL_SAMPLE_SECONDS: "<код> <скорость>".
+# Код 000 — ответа нет. Скорость имеет смысл только на крупном объекте: страница канала весит 3 КБ
+# и даже на здоровом канале даёт единицы КБ/с.
+http_probe() {
+    local out
+    out="$(curl -LsS -o /dev/null --max-time "${CHANNEL_SAMPLE_SECONDS}" \
+        -w '%{http_code} %{speed_download}' "$1" 2>/dev/null)" || true
+    if [[ -z "${out}" ]]; then
+        out="000 0"
+    fi
+    printf '%s\n' "${out}"
+}
+
+http_status() {
+    local out
+    out="$(curl -LsS -o /dev/null --max-time "${CHANNEL_SAMPLE_SECONDS}" -w '%{http_code}' "$1" 2>/dev/null)" || true
+    printf '%s\n' "${out:-000}"
+}
+
+kbps_of() {
+    awk -v s="${1:-0}" 'BEGIN {printf "%.0f", s / 1024}'
 }
 
 channel_is_usable() {
@@ -153,16 +182,76 @@ create_install_vm_from_iso() {
 
     qm start "${TEMPLATE_VMID}"
     echo
-    log_info "=== Установочная ВМ ${TEMPLATE_VMID} запущена с ISO. Завершите установку в noVNC-консоли ==="
-    log_info "(https://10.55.10.14:8006 -> VM ${TEMPLATE_VMID} -> Console, логин root без пароля):"
+    print_install_instructions
+}
+
+# Публичный ключ root гипервизора: с ним шаблон и клоны будут доступны по SSH с узла без пароля.
+hypervisor_root_pubkey() {
+    local key_file
+    for key_file in /root/.ssh/id_ed25519.pub /root/.ssh/id_ecdsa.pub /root/.ssh/id_rsa.pub; do
+        if [[ -r "${key_file}" ]]; then
+            cat "${key_file}"
+            return 0
+        fi
+    done
+    return 1
+}
+
+# Минимальная конфигурация NixOS для шаблона: только то, что есть в minimal-ISO.
+print_template_config() {
+    cat <<EOF
+{ ... }:
+{
+  imports = [ ./hardware-configuration.nix ];
+  boot.loader.systemd-boot.enable = true;
+  boot.loader.efi.canTouchEfiVariables = true;
+
+  networking.hostName = "aist-template";
+  # sshd и NetworkManager входят в minimal-ISO (профиль установочного носителя nixpkgs)
+  networking.networkmanager.enable = true;
+  services.openssh.enable = true;
+  services.openssh.settings.PermitRootLogin = "prohibit-password";
+  users.users.root.openssh.authorizedKeys.keys = [ "$1" ];
+  # qemu-guest-agent и cloud-init в ISO отсутствуют — при офлайн-установке их сюда не добавлять
+  system.stateVersion = "25.11";
+}
+EOF
+}
+
+# Инструкция по ручной установке NixOS в консоли установочной ВМ.
+print_install_instructions() {
+    log_info "=== Установочная ВМ ${TEMPLATE_VMID} запущена с ISO. Установка NixOS — вручную в noVNC-консоли ==="
+    log_info "(https://10.55.10.14:8006 -> VM ${TEMPLATE_VMID} -> Console; в live-системе вход root без пароля)"
+    log_info "Сеть ВМ во время установки не нужна. Диск /dev/sda, разметка GPT + ESP (у ВМ OVMF и efidisk0):"
     log_info "  1) sgdisk -o -n 1:0:+1G -t 1:ef00 -n 2:0:0 /dev/sda"
-    log_info "  2) mkfs.vfat -F32 /dev/sda1 && mkfs.ext4 /dev/sda2"
+    log_info "  2) mkfs.fat -F32 /dev/sda1 && mkfs.ext4 /dev/sda2"
     log_info "  3) mount /dev/sda2 /mnt && mkdir -p /mnt/boot && mount /dev/sda1 /mnt/boot"
     log_info "  4) nixos-generate-config --root /mnt"
-    log_info "  5) в /mnt/etc/nixos/configuration.nix включите:"
-    log_info "       services.openssh.enable = true;  services.qemu-guest-agent.enable = true;"
-    log_info "  6) nixos-install && reboot   (пакеты ставятся из ISO без сети)"
-    log_info "После перезагрузки ВМ:  ./$(basename "$0") finalize-template"
+    log_info "  5) запишите минимальный configuration.nix — блок команд ниже, целиком"
+    log_info "  6) nixos-install"
+    log_info "  7) reboot"
+    echo
+    log_warn "Офлайн ставится только то, что есть в minimal-ISO. По исходникам nixpkgs канала в нём есть sshd"
+    log_warn "и NetworkManager, но нет qemu-guest-agent и cloud-init: services.qemuGuest заставит nixos-install"
+    log_warn "идти в cache.nixos.org, который с узла недоступен, и установка сорвётся. Поэтому конфигурация"
+    log_warn "шаблона — только sshd с ключом root; всё остальное в клоны приносят конфигурации flake.nix."
+    local root_key
+    if root_key="$(hypervisor_root_pubkey)"; then
+        log_info "Публичный ключ root узла уже вписан в конфигурацию:"
+    else
+        root_key="ssh-ed25519 AAAAZAMENITE_NA_SVOJ_PUBKLUCH a2-2-pve-14"
+        log_warn "На узле нет /root/.ssh/id_ed25519.pub, id_ecdsa.pub или id_rsa.pub. Создайте ключ"
+        log_warn "(ssh-keygen -t ed25519 -N '' -f /root/.ssh/id_ed25519), иначе замените заглушку"
+        log_warn "AAAAZAMENITE_... своим публичным ключом: без ключа в шаблон не попасть по SSH."
+        log_info "Минимальная конфигурация шаблона:"
+    fi
+    cat <<EOF
+cat > /mnt/etc/nixos/configuration.nix <<'AIST_EOF'
+$(print_template_config "${root_key}")
+AIST_EOF
+EOF
+    echo
+    log_info "После установки и перезагрузки ВМ:  ./$(basename "$0") finalize-template"
 }
 
 # Создание золотого шаблона из готового qcow2 (офлайн-сборка build-vm из flake.nix).
@@ -196,22 +285,28 @@ create_template_from_qcow2() {
 
     qm set "${TEMPLATE_VMID}" --boot "order=scsi0"
     qm template "${TEMPLATE_VMID}"
-    log_info "Золотой шаблон NixOS 25.11 VM ${TEMPLATE_VMID} создан (UEFI/q35, cloudinit, 2 vCPU / 2 ГБ)."
+    log_info "Золотой шаблон NixOS 25.11 VM ${TEMPLATE_VMID} создан (UEFI/q35, 2 vCPU / 2 ГБ)."
 }
 
 cmd_preflight() {
     local failures=0
+    local have_template=0
+    local channel_ok=0
+    local gpu_ok=0
 
     log_info "=== Preflight узла ${PVE_NODE}: диагностика 3 блокеров стенда А2.2 ==="
 
     # --- Блокер 1: золотой шаблон NixOS VMID 9001 ---
     if qm status "${TEMPLATE_VMID}" >/dev/null 2>&1; then
-        log_info "[OK] Золотой шаблон NixOS VM ${TEMPLATE_VMID} присутствует."
+        have_template=1
+        log_info "[OK] Шаблон VM ${TEMPLATE_VMID} присутствует."
     else
-        log_warn "[FAIL] Шаблон VM ${TEMPLATE_VMID} отсутствует (qm list пуст)."
-        log_warn "       -> ./$(basename "$0") bootstrap-template          (канал узла живой: сам скачает ISO)"
-        log_warn "       -> ./$(basename "$0") import-iso /путь/nixos-minimal.iso   (ISO скачана дома, принесена на USB)"
-        log_warn "       -> ./$(basename "$0") import-template /путь/nixos.qcow2    (qcow2 из build-vm, полностью автоматом)"
+        log_warn "[FAIL] Шаблон VM ${TEMPLATE_VMID} отсутствует — без него provision не запустится."
+        log_warn "       -> каналы узла живые:  ./$(basename "$0") bootstrap-template"
+        log_warn "       -> каналы узла мёртвые: scripts/a2_2_laptop_iso_push.sh deploy — на ноутбуке в сети"
+        log_warn "          лаборатории (скачает ISO, перебросит на узел, создаст ВМ ${TEMPLATE_VMID}); затем"
+        log_warn "          установка NixOS в консоли по подсказке import-iso и finalize-template"
+        log_warn "       -> образ собран там, где cache.nixos.org доступен:  ./$(basename "$0") import-template /путь/nixos.qcow2"
         failures=$((failures + 1))
     fi
     local iso_in_dir
@@ -220,26 +315,35 @@ cmd_preflight() {
         log_info "[INFO] В ${ISO_DIR} уже лежит установочная ISO: ${iso_in_dir##*/} — годится для import-iso."
     fi
 
-    # --- Блокер 2: каналы загрузки NixOS и Debian ---
-    local nix_speed nix_kbps deb_speed deb_kbps
-    nix_speed="$(http_sample_speed "${NIXOS_CHANNEL_URL}")"
-    nix_kbps="$(awk -v s="${nix_speed}" 'BEGIN {printf "%.0f", s / 1024}')"
-    if channel_is_usable "${nix_speed}"; then
-        log_info "[OK] Канал NixOS (channels.nixos.org): ~${nix_kbps} КБ/с — bootstrap-template реален."
+    # --- Блокер 2: каналы NixOS. Скорость меряется на самой ISO: страница канала весит 3 КБ и
+    # даёт единицы КБ/с даже на исправном канале. Для cache.nixos.org важна доступность, не скорость. ---
+    local iso_url="" nix_code="000" nix_speed="0" nix_kbps cache_code deb_speed deb_kbps
+    if iso_url="$(resolve_nixos_iso_url 2>/dev/null)"; then
+        read -r nix_code nix_speed <<<"$(http_probe "${iso_url}")"
+    fi
+    nix_kbps="$(kbps_of "${nix_speed}")"
+    cache_code="$(http_status "${NIXOS_CACHE_URL}")"
+    if [[ "${nix_code}" == "200" && "${cache_code}" == "200" ]] && channel_is_usable "${nix_speed}"; then
+        channel_ok=1
+        log_info "[OK] Каналы NixOS живые: ISO ~${nix_kbps} КБ/с, cache.nixos.org отвечает (HTTP 200)."
     else
-        log_warn "[FAIL] Канал NixOS (channels.nixos.org): ${nix_kbps} КБ/с за ${CHANNEL_SAMPLE_SECONDS} с (0 = таймаут)."
-        log_warn "       Скачивание ISO (1.54 ГБ) и бинарного кэша Nix по такому каналу нереально ->"
-        log_warn "       скачайте ISO дома (~8 мин на 3.6 МБ/с) и используйте import-iso (USB)."
+        log_warn "[FAIL] Каналы NixOS с узла: ISO ${nix_kbps} КБ/с (HTTP ${nix_code}), cache.nixos.org HTTP ${cache_code} (000 = нет ответа)."
+        log_warn "       Созданию шаблона это не мешает: ISO качается на ноутбуке и уходит на узел по scp —"
+        log_warn "         scripts/a2_2_laptop_iso_push.sh deploy   (на ноутбуке, не на узле)"
+        log_warn "       А применить flake.nix (сервисы ВМ 221..225) без cache.nixos.org нельзя: остаётся"
+        log_warn "       import-template из qcow2, собранного там, где кэш доступен."
         failures=$((failures + 1))
     fi
-    deb_speed="$(http_sample_speed "${DEBIAN_MIRROR_URL}")"
-    deb_kbps="$(awk -v s="${deb_speed}" 'BEGIN {printf "%.0f", s / 1024}')"
+    deb_speed="$(http_probe "${DEBIAN_MIRROR_URL}")"
+    deb_kbps="$(kbps_of "${deb_speed##* }")"
     log_info "[INFO] Контрольный канал Debian (deb.debian.org): ~${deb_kbps} КБ/с."
 
     # --- Блокер 3: IOMMU/VFIO и драйвер RTX 5080 ---
+    local gpu_ok=1
     if iommu_active; then
         log_info "[OK] IOMMU активен (флаг в /proc/cmdline, группы /sys/kernel/iommu_groups не пусты)."
     else
+        gpu_ok=0
         log_warn "[FAIL] IOMMU выключен: в /proc/cmdline нет intel_iommu=on / amd_iommu=on или группы IOMMU пусты."
         log_warn "       -> ./$(basename "$0") iommu-prep, затем ОДНА перезагрузка гипервизора."
         failures=$((failures + 1))
@@ -248,14 +352,16 @@ cmd_preflight() {
     driver="$(gpu_driver_in_use)"
     case "${driver}" in
         vfio-pci)
-            log_info "[OK] RTX 5080 (PCIe ${RTX5080_PCI_ADDR}) занята vfio-pci — проброс в vm-221 возможен."
+            log_info "[OK] RTX 5080 (PCIe ${RTX5080_PCI_ADDR}) занята vfio-pci."
             ;;
         nouveau)
+            gpu_ok=0
             log_warn "[FAIL] RTX 5080 занята драйвером nouveau, а не vfio-pci."
             log_warn "       -> ./$(basename "$0") iommu-prep, затем ОДНА перезагрузка гипервизора."
             failures=$((failures + 1))
             ;;
         *)
+            gpu_ok=0
             log_warn "[WARN] RTX 5080 не привязана ни к одному драйверу (текущий: ${driver})."
             ;;
     esac
@@ -284,11 +390,24 @@ cmd_preflight() {
     fi
 
     echo
+    # Вердикт различает «provision не запустится» (нет шаблона или хранилища) и «запустится,
+    # но с ограничениями» (мёртвый канал, нет IOMMU/VFIO).
     if (( failures == 0 )); then
-        log_info "=== Вердикт: узел ГОТОВ. Запускайте: ./$(basename "$0") provision ==="
-    else
-        log_err "=== Вердикт: ${failures} блокер(ов). Устраните по подсказкам выше, затем повторите preflight. ==="
+        log_info "=== Вердикт: все 3 блокера закрыты. Запускайте: ./$(basename "$0") provision ==="
+    elif (( have_template == 0 )); then
+        log_err "=== Вердикт: открытых пунктов — ${failures}; шаблона нет, provision не запустится."
+        log_err "           Закройте блокер 1 (путь без канала узла: a2_2_laptop_iso_push.sh deploy) и повторите preflight. ==="
         exit 1
+    else
+        log_warn "=== Вердикт: открытых пунктов — ${failures}, но шаблон есть: provision создаст и запустит"
+        log_warn "           клоны ВМ 221..225. Ограничения:"
+        if (( channel_ok == 0 )); then
+            log_warn "           * конфигурации flake.nix к клонам не применить, пока cache.nixos.org с узла недоступен;"
+        fi
+        if (( gpu_ok == 0 )); then
+            log_warn "           * ВМ 221 запустится без RTX 5080, пока нет IOMMU/VFIO (нужны iommu-prep и перезагрузка узла)."
+        fi
+        log_warn "           Это ещё не стенд из ТЗ — см. «Границы скрипта» в начале файла ($0 без аргументов)."
     fi
 }
 
@@ -300,12 +419,12 @@ cmd_bootstrap_template() {
     iso_url="$(resolve_nixos_iso_url)"
 
     log_info "Замер канала узла перед скачиванием ISO (1.54 ГБ): ${iso_url}"
-    local speed
-    speed="$(http_sample_speed "${iso_url}")"
-    if ! channel_is_usable "${speed}"; then
-        log_err "Канал узла мёртв (${speed} Б/с за ${CHANNEL_SAMPLE_SECONDS} с). Скачивание на узле отменено."
-        log_err "Офлайн-путь: скачайте ISO дома (~8 мин):  ${iso_url}"
-        log_err "и перенесите на USB, затем:  ./$(basename "$0") import-iso /путь/$(basename "${iso_url}")"
+    local code speed
+    read -r code speed <<<"$(http_probe "${iso_url}")"
+    if [[ "${code}" != "200" ]] || ! channel_is_usable "${speed}"; then
+        log_err "Канал узла не тянет ISO (HTTP ${code}, ${speed} Б/с за ${CHANNEL_SAMPLE_SECONDS} с). Скачивание на узле отменено."
+        log_err "Путь без канала узла — на ноутбуке в сети лаборатории: scripts/a2_2_laptop_iso_push.sh deploy"
+        log_err "(ISO скачивается дома, ~8 мин при 3.6 МБ/с, и уходит на узел по scp; USB не нужен)."
         exit 1
     fi
 
@@ -351,7 +470,9 @@ cmd_finalize_template() {
     qm stop "${TEMPLATE_VMID}" 2>/dev/null || true
     qm set "${TEMPLATE_VMID}" --delete ide2 --boot "order=scsi0"
     qm template "${TEMPLATE_VMID}"
-    log_info "Готово: VM ${TEMPLATE_VMID} — золотой шаблон NixOS 25.11. Далее:"
+    log_info "Готово: VM ${TEMPLATE_VMID} — золотой шаблон NixOS 25.11. Клоны унаследуют систему шаблона"
+    log_info "как есть (sshd + NetworkManager): адреса 10.221.0.21..25 и сервисы в них попадут только"
+    log_info "из конфигураций flake.nix. Далее:"
     log_info "  ./$(basename "$0") preflight   ->  ./$(basename "$0") provision"
 }
 
@@ -359,12 +480,15 @@ cmd_import_template() {
     local qcow2_path="${1:-}"
     if [[ -z "${qcow2_path}" || ! -f "${qcow2_path}" ]]; then
         log_err "Укажите существующий файл образа: ./$(basename "$0") import-template /путь/nixos-25.11.qcow2"
-        log_err "Офлайн-сборка образа из flake.nix (на машине с доступом к cache.nixos.org):"
-        log_err "  nix build '.#nixosConfigurations.vm-221-smev-ai-guard-gpu.config.system.build.vm'"
-        log_err "и перенос result/nixos.qcow2 на узел по USB."
+        log_err "Сборка образа из flake.nix возможна только там, где доступен cache.nixos.org:"
+        log_err "  nix build '.#nixosConfigurations.<имя>.config.system.build.vm'   -> result/nixos.qcow2"
+        log_err "Образ конкретной ВМ (vm-221...) в качестве общего шаблона не годится: клоны унаследуют"
+        log_err "её имя хоста и адрес. Для шаблона нужна отдельная общая конфигурация."
         exit 1
     fi
     create_template_from_qcow2 "${qcow2_path}" "nixos-25.11-golden-a2-2"
+    log_warn "ipconfig0 и guest agent у шаблона заработают, только если в образе есть cloud-init и"
+    log_warn "qemu-guest-agent; конфигурации flake.nix их не включают — сеть такого образа задаётся в NixOS."
 }
 
 cmd_iommu_prep() {
@@ -446,21 +570,50 @@ EOF
     fi
 }
 
+# Ожидание готовности клона: отвечает guest agent (если он есть в госте) или открыт SSH на плановом
+# адресе. На NixOS из ISO нет ни того, ни другого — об этом сообщается, а не молчат пять минут.
+vm_readiness() {
+    local vmid="$1"
+    local ip_addr="$2"
+    local started=${SECONDS}
+    local deadline=$(( SECONDS + VM_WAIT_SECONDS ))
+    local agent="нет"
+    local ssh_port="закрыт"
+    while (( SECONDS < deadline )); do
+        if [[ "${agent}" == "нет" ]] && qm agent "${vmid}" ping >/dev/null 2>&1; then
+            agent="да"
+        fi
+        if timeout 3 bash -c "exec 3<>/dev/tcp/${ip_addr}/22" >/dev/null 2>&1; then
+            ssh_port="открыт"
+            break
+        fi
+        sleep 3
+    done
+    log_info "ВМ ${vmid}: guest agent — ${agent}; SSH ${ip_addr}:22 — ${ssh_port} (проверка $(( SECONDS - started )) с)."
+    [[ "${ssh_port}" == "открыт" || "${agent}" == "да" ]]
+}
+
 cmd_provision() {
     log_info "Проверка наличия золотого шаблона NixOS 25.11 (VMID=${TEMPLATE_VMID})..."
     if ! qm status "${TEMPLATE_VMID}" >/dev/null 2>&1; then
         log_err "Шаблон VM ${TEMPLATE_VMID} не найден. Выполните один из путей создания:"
         log_err "  ./$(basename "$0") bootstrap-template   (канал узла живой)"
-        log_err "  ./$(basename "$0") import-iso /путь/nixos-minimal.iso   (ISO с USB + установка в консоли)"
-        log_err "  ./$(basename "$0") import-template /путь/nixos.qcow2    (qcow2 из build-vm)"
+        log_err "  ./$(basename "$0") import-iso /путь/nixos-minimal.iso   (ISO с ноутбука или USB + установка в консоли)"
+        log_err "  ./$(basename "$0") import-template /путь/nixos.qcow2    (образ из build-vm общей конфигурации)"
         exit 1
     fi
 
+    # Проброс RTX 5080 подключается, только когда он реально заработает: без IOMMU или пока GPU
+    # держит nouveau ВМ с hostpci не стартует, поэтому ВМ 221 запускается без GPU.
+    local gpu_ready=1
     if ! iommu_active; then
-        log_warn "IOMMU выключен — ВМ 221 с пробросом RTX 5080 НЕ стартует."
-        log_warn "Сначала: ./$(basename "$0") iommu-prep + перезагрузка узла. Продолжаю без GPU..."
+        gpu_ready=0
+        log_warn "IOMMU выключен: ВМ 221 будет запущена БЕЗ RTX 5080. Для проброса нужны ./$(basename "$0") iommu-prep"
+        log_warn "и перезагрузка узла, затем повторный provision."
     elif [[ "$(gpu_driver_in_use)" != "vfio-pci" ]]; then
-        log_warn "RTX 5080 занята драйвером '$(gpu_driver_in_use)' — проброс в ВМ 221 стартует только после iommu-prep и перезагрузки."
+        gpu_ready=0
+        log_warn "RTX 5080 занята драйвером '$(gpu_driver_in_use)': ВМ 221 будет запущена БЕЗ GPU. Для проброса нужны"
+        log_warn "./$(basename "$0") iommu-prep и перезагрузка узла, затем повторный provision."
     fi
 
     log_info "Настройка изолированного сетевого моста ${BRIDGE_NAME} (${SUBNET_CIDR})..."
@@ -497,7 +650,8 @@ cmd_provision() {
                 --storage "${STORAGE_POOL}"
         fi
 
-        log_info "Конфигурирование ресурсов ВМ ${vmid}: ${cores} vCPU, ${memory_mb} МБ RAM, IP ${ip_addr}..."
+        log_info "Ресурсы ВМ ${vmid}: ${cores} vCPU, ${memory_mb} МБ RAM, диск ${disk_gb} ГБ; ipconfig0=${ip_addr}/24"
+        log_info "  (ipconfig0 и sshkeys применятся, только если в госте есть cloud-init)."
         qm set "${vmid}" \
             --cores "${cores}" \
             --sockets 1 \
@@ -512,13 +666,14 @@ cmd_provision() {
             --ostype l26 \
             --scsihw virtio-scsi-single
 
-        qm resize "${vmid}" scsi0 "${disk_gb}G" || true
+        qm resize "${vmid}" scsi0 "${disk_gb}G" \
+            || log_warn "qm resize ВМ ${vmid} до ${disk_gb} ГБ вернул ошибку — оставлен прежний размер диска."
 
         if [[ -f "${SSH_PUBKEY_FILE}" ]]; then
             qm set "${vmid}" --sshkeys "${SSH_PUBKEY_FILE}"
         fi
 
-        if [[ "${attach_gpu}" == "true" ]]; then
+        if [[ "${attach_gpu}" == "true" && "${gpu_ready}" == "1" ]]; then
             log_info "Проброс видеокарты NVIDIA RTX 5080 (PCIe ${RTX5080_PCI_ADDR}) в ВМ ${vmid}..."
             qm set "${vmid}" \
                 --machine q35 \
@@ -527,7 +682,9 @@ cmd_provision() {
         fi
 
         log_info "Запуск ВМ ${vmid} (${name})..."
-        qm start "${vmid}" || true
+        if ! qm start "${vmid}"; then
+            log_err "ВМ ${vmid} не запустилась — причина в выводе qm start выше."
+        fi
     }
 
     # 1. VM 221: Главный шлюз СМЭВ-Guard + GPU RTX 5080 (12 ГБ RAM, 8 vCPU)
@@ -545,18 +702,31 @@ cmd_provision() {
     # 5. VM 225: Мониторинг ИБ ГИС К1 (Prometheus + Grafana + Alertmanager) (4 ГБ RAM, 2 vCPU)
     clone_and_configure_vm 225 "vm-225-prometheus-grafana-soc" 2 4096 30 "10.221.0.25" "false"
 
-    log_info "Ожидание готовности QEMU Guest Agent на ВМ 221..225..."
-    for vmid in 221 222 223 224 225; do
-        for attempt in $(seq 1 30); do
-            if qm agent "${vmid}" ping >/dev/null 2>&1; then
-                log_info "ВМ ${vmid} в сети и отвечает на команды."
-                break
-            fi
-            sleep 2
-        done
+    echo
+    log_info "Проверка доступности клонов: guest agent или SSH на плановом адресе (до ${VM_WAIT_SECONDS} с на ВМ)..."
+    local reachable=0
+    local pair vmid ip_addr
+    for pair in "221 10.221.0.21" "222 10.221.0.22" "223 10.221.0.23" "224 10.221.0.24" "225 10.221.0.25"; do
+        read -r vmid ip_addr <<<"${pair}"
+        if vm_readiness "${vmid}" "${ip_addr}"; then
+            reachable=$((reachable + 1))
+        fi
     done
 
-    log_info "Стенд Команды А2.2 (VM 221..225) успешно развёрнут на узле ${PVE_NODE}!"
+    echo
+    log_info "=== Клоны ВМ 221..225 созданы и запущены на узле ${PVE_NODE}. Это ещё НЕ стенд из ТЗ ==="
+    log_warn "Доступны (guest agent или SSH): ${reachable} из 5 ВМ. Конфигурации nixosConfigurations.vm-221..225"
+    log_warn "из flake.nix к клонам НЕ применены: у всех пяти ВМ — та же система, что в шаблоне. ipconfig0/sshkeys"
+    log_warn "(cloud-init) и qm agent такая NixOS игнорирует, DHCP на мосту ${BRIDGE_NAME} нет — плановые"
+    log_warn "адреса внутрь ВМ не попали."
+    log_warn "Временный адрес до перезагрузки задаётся в консоли ВМ (веб-интерфейс Proxmox -> VM -> Console):"
+    log_warn "  ip link                                  # узнать имя интерфейса вместо <iface>"
+    log_warn "  ip addr add <адрес>/24 dev <iface> && ip link set <iface> up && ip route add default via 10.221.0.1"
+    log_warn "Плановые адреса (по flake.nix): 221 -> 10.221.0.21, 222 -> 10.221.0.22, 223 -> 10.221.0.23,"
+    log_warn "224 -> 10.221.0.24, 225 -> 10.221.0.25; шлюз 10.221.0.1."
+    log_warn "Сервисы ВМ 221..225 заработают только после применения их конфигураций flake.nix: для этого"
+    log_warn "внутри ВМ нужны репозиторий и доступ к cache.nixos.org. Мост и NAT не внесены в"
+    log_warn "/etc/network/interfaces — после перезагрузки узла повторите provision."
 }
 
 usage() {

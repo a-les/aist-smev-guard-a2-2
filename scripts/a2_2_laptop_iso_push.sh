@@ -18,15 +18,24 @@
 #   finalize        — удалённо выполнить finalize-template (ВМ 9001 -> золотой шаблон);
 #                     вызывается ПОСЛЕ ручной установки NixOS в noVNC-консоли;
 #   iommu           — удалённо выполнить iommu-prep (подготовка VFIO; перезагрузку не делает);
-#   status          — удалённо выполнить preflight (диагностика 3 блокеров стенда).
+#   status          — удалённо выполнить preflight (диагностика 3 блокеров стенда);
+#   provision       — удалённо выполнить provision (мост + клоны ВМ 221..225; см. примечание ниже).
 #
 # Пример полного визита в лабораторию:
 #   ./scripts/a2_2_laptop_iso_push.sh deploy        # скачает + перебросит + создаст ВМ 9001
-#   ... установка NixOS в noVNC-консоли ВМ 9001 (6 команд печатает import-iso) ...
+#   ... установка NixOS в noVNC-консоли ВМ 9001 (7 команд печатает import-iso) ...
 #   ./scripts/a2_2_laptop_iso_push.sh finalize      # ВМ 9001 -> золотой шаблон
 #   ./scripts/a2_2_laptop_iso_push.sh iommu         # VFIO-подготовка, затем reboot по согласованию
-#   ./scripts/a2_2_laptop_iso_push.sh status        # preflight должен стать зелёным
-#   ssh root@10.55.10.14 'bash /root/provision_proxmox_a2_2.sh provision'   # VM 221..225
+#   ./scripts/a2_2_laptop_iso_push.sh status        # preflight покажет, что ещё открыто
+#   ./scripts/a2_2_laptop_iso_push.sh provision     # VM 221..225: только клоны шаблона
+#
+# Честно о результате: provision создаёт и запускает клоны, но НЕ применяет к ним конфигурации
+# nixosConfigurations.vm-221..225 из flake.nix и НЕ настраивает сеть внутри ВМ (NixOS,
+# установленная из ISO, без cloud-init игнорирует ipconfig0/sshkeys). Для этого нужны репозиторий
+# внутри ВМ и доступ из ВМ к cache.nixos.org — скрипт этого не делает.
+#
+# Статус проверки: синтаксис проверен (bash -n), но НИ ОДИН режим не выполнялся на реальном pve-14.
+# Первый прогон начинайте с status (preflight) и читайте вывод до конца.
 set -euo pipefail
 
 PVE_HOST="${PVE_HOST:-root@10.55.10.14}"
@@ -44,6 +53,10 @@ log_info() {
 
 log_err() {
     printf "\033[1;31m[A2.2-ERROR]\033[0m %s\n" "$1" >&2
+}
+
+log_warn() {
+    printf "\033[1;33m[A2.2-WARN]\033[0m %s\n" "$1" >&2
 }
 
 sha256_of() {
@@ -114,6 +127,29 @@ check_laptop_prereqs() {
     command -v sha256sum >/dev/null || { log_err "sha256sum не найден (в Windows используйте Git Bash)."; exit 1; }
 }
 
+# Передача текстового файла на узел без CR. Рабочее дерево на Windows может оказаться в CRLF
+# (core.autocrlf=true), а bash на Debian падает на первой же строке «set -euo pipefail\r».
+# На узле сверяется SHA-256 с локальной копией без CR и проверяется синтаксис (bash -n).
+push_text_file() {
+    local local_path="$1"
+    local remote_path="$2"
+    local cr_count expected actual
+    cr_count="$(tr -cd '\r' < "${local_path}" | wc -c)"
+    if [[ "$((cr_count))" -ne 0 ]]; then
+        log_warn "В ${local_path} $((cr_count)) CR (рабочее дерево в CRLF) — на узел уходит копия без них."
+    fi
+    expected="$(tr -d '\r' < "${local_path}" | sha256sum | awk '{print $1}')"
+    tr -d '\r' < "${local_path}" | ssh "${SSH_OPTS[@]}" "${PVE_HOST}" "cat > '${remote_path}'"
+    actual="$(ssh "${SSH_OPTS[@]}" "${PVE_HOST}" "sha256sum '${remote_path}'" | awk '{print $1}')"
+    if [[ "${actual}" != "${expected}" ]]; then
+        log_err "Файл на узле (${remote_path}) отличается от локальной копии без CR — выполнять нельзя."
+        log_err "Повторите передачу: $0 deploy (или запуск удалённого режима обновит копию)."
+        exit 1
+    fi
+    ssh "${SSH_OPTS[@]}" "${PVE_HOST}" "bash -n '${remote_path}'"
+    log_info "${remote_path}: передан без CR, SHA-256 сверен, синтаксис в порядке (bash -n)."
+}
+
 cmd_push() {
     check_laptop_prereqs
     local iso_path="${1:-}"
@@ -153,7 +189,7 @@ cmd_deploy() {
     cmd_push "${iso_path}"
 
     log_info "Копия provision-скрипта на узел (${PROVISION_REMOTE_PATH})..."
-    scp "${SSH_OPTS[@]}" "${PROVISION_LOCAL}" "${PVE_HOST}:${PROVISION_REMOTE_PATH}"
+    push_text_file "${PROVISION_LOCAL}" "${PROVISION_REMOTE_PATH}"
 
     local iso_name
     iso_name="$(basename "${iso_path}")"
@@ -165,7 +201,9 @@ cmd_deploy() {
 cmd_remote_mode() {
     check_laptop_prereqs
     local mode="$1"
-    log_info "Удалённый запуск на ${PVE_HOST}: provision_proxmox_a2_2.sh ${mode}"
+    # Копия на узле обновляется при каждом запуске: локальные правки не должны оставаться на ноутбуке.
+    push_text_file "${PROVISION_LOCAL}" "${PROVISION_REMOTE_PATH}"
+    log_info "Удалённый запуск на ${PVE_HOST}: $(basename "${PROVISION_REMOTE_PATH}") ${mode}"
     ssh "${SSH_OPTS[@]}" "${PVE_HOST}" "bash ${PROVISION_REMOTE_PATH} ${mode}"
 }
 
@@ -182,6 +220,7 @@ main() {
         finalize) cmd_remote_mode finalize-template ;;
         iommu)    cmd_remote_mode iommu-prep ;;
         status)   cmd_remote_mode preflight ;;
+        provision) cmd_remote_mode provision ;;
         *)        usage ;;
     esac
 }
