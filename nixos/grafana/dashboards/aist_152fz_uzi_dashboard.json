@@ -1,0 +1,142 @@
+{
+  "uid": "aist-smev-guard-152fz-uzi",
+  "title": "Щит-АИСТ / СМЭВ-Guard: Защита ПДн (152-ФЗ) и Индекс Узи (ФСТЭК № 117)",
+  "tags": ["aist", "152-fz", "fstec-117", "soc", "team-a22"],
+  "timezone": "Asia/Omsk",
+  "schemaVersion": 39,
+  "version": 1,
+  "refresh": "5s",
+  "panels": [
+    {
+      "id": 1,
+      "type": "gauge",
+      "title": "Индекс защищённости ГИС (Uзи, Приказ ФСТЭК № 117/137)",
+      "gridPos": { "h": 8, "w": 6, "x": 0, "y": 0 },
+      "datasource": { "type": "prometheus", "uid": "aist-prometheus" },
+      "targets": [
+        {
+          "expr": "aist_guard_fstec_uzi_score",
+          "legendFormat": "Uзи",
+          "refId": "A"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "min": 0,
+          "max": 1,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              { "color": "red", "value": 0 },
+              { "color": "orange", "value": 0.65 },
+              { "color": "green", "value": 0.85 }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "id": 2,
+      "type": "stat",
+      "title": "Попытки межсессионной утечки ПДн (Cross-Citizen Leak Blocked)",
+      "gridPos": { "h": 8, "w": 6, "x": 6, "y": 0 },
+      "datasource": { "type": "prometheus", "uid": "aist-prometheus" },
+      "targets": [
+        {
+          "expr": "aist_guard_cross_citizen_leak_attempts_blocked_total",
+          "legendFormat": "Blocked Leaks",
+          "refId": "A"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              { "color": "green", "value": 0 },
+              { "color": "orange", "value": 1 }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "id": 3,
+      "type": "stat",
+      "title": "Целостность журнала ГОСТ Р 59548-2022 («Стрибог-256»)",
+      "gridPos": { "h": 8, "w": 6, "x": 12, "y": 0 },
+      "datasource": { "type": "prometheus", "uid": "aist-prometheus" },
+      "targets": [
+        {
+          "expr": "aist_guard_streebog_chain_valid",
+          "legendFormat": "Chain Valid",
+          "refId": "A"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "mappings": [
+            { "type": "value", "options": { "0": { "text": "BROKEN", "color": "red" }, "1": { "text": "VALID", "color": "green" } } }
+          ]
+        }
+      }
+    },
+    {
+      "id": 4,
+      "type": "stat",
+      "title": "Задержка шлюза (Latency, мс)",
+      "gridPos": { "h": 8, "w": 6, "x": 18, "y": 0 },
+      "datasource": { "type": "prometheus", "uid": "aist-prometheus" },
+      "targets": [
+        {
+          "expr": "aist_guard_request_latency_ms",
+          "legendFormat": "ms",
+          "refId": "A"
+        }
+      ]
+    },
+    {
+      "id": 5,
+      "type": "timeseries",
+      "title": "Обработка обращений 59-ФЗ и токенизация ПДн (152-ФЗ)",
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 8 },
+      "datasource": { "type": "prometheus", "uid": "aist-prometheus" },
+      "targets": [
+        {
+          "expr": "aist_guard_appeals_processed_total",
+          "legendFormat": "Обращения 59-ФЗ",
+          "refId": "A"
+        },
+        {
+          "expr": "aist_guard_pii_entities_tokenized_total",
+          "legendFormat": "Токенизировано сущностей ПДн",
+          "refId": "B"
+        }
+      ]
+    },
+    {
+      "id": 6,
+      "type": "timeseries",
+      "title": "Блокировка атак на периметр СМЭВ 3.0 и Prompt Shield",
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 8 },
+      "datasource": { "type": "prometheus", "uid": "aist-prometheus" },
+      "targets": [
+        {
+          "expr": "aist_guard_prompt_injections_blocked_total",
+          "legendFormat": "Prompt Injections Blocked",
+          "refId": "A"
+        },
+        {
+          "expr": "aist_guard_smev3_perimeter_attacks_blocked_total",
+          "legendFormat": "SMEV 3.0 Attacks Blocked",
+          "refId": "B"
+        },
+        {
+          "expr": "aist_guard_z3_findings_total",
+          "legendFormat": "Z3 ViPNet Findings",
+          "refId": "C"
+        }
+      ]
+    }
+  ]
+}

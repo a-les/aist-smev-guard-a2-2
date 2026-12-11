@@ -30,6 +30,14 @@ let
               fstec_measure: "ГОСТ Р 59548-2022 / РСБ.1"
             annotations:
               summary: "НАРУШЕНА ЦЕЛОСТНОСТЬ ЦЕПОЧКИ ХЕШЕЙ СТРИБОГ-256 В ЖУРНАЛЕ АУДИТА!"
+          - alert: CrossCitizenPiiLeakAttempt
+            expr: increase(aist_guard_cross_citizen_leak_attempts_blocked_total[5m]) > 0
+            for: 1s
+            labels:
+              severity: critical
+              fstec_measure: "УПД.4 / 152-ФЗ ст. 19"
+            annotations:
+              summary: "Зафиксирована попытка межсессионного похищения ПДн (Chaos Drill #1)"
   '';
 in
 {
@@ -69,6 +77,27 @@ in
         admin_user = "soc_admin";
         admin_password = "GuitSoc2026_Password!";
       };
+    };
+    provision = {
+      enable = true;
+      datasources.settings.datasources = [
+        {
+          name = "Prometheus AIST SOC";
+          uid = "aist-prometheus";
+          type = "prometheus";
+          url = "http://127.0.0.1:9090";
+          isDefault = true;
+        }
+      ];
+      dashboards.settings.providers = [
+        {
+          name = "aist-152fz-uzi";
+          orgId = 1;
+          folder = "ГИС К1 / ФСТЭК 117";
+          type = "file";
+          options.path = ../grafana/dashboards;
+        }
+      ];
     };
   };
 

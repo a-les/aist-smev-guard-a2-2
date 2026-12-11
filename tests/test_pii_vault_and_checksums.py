@@ -722,4 +722,30 @@ def test_fstec_uzi_llm_port_8000_z3_leak_and_gis_classes_k1_k2_k3() -> None:
     assert rep_k3_ok.compliance_status == "COMPLIANT_K1"
 
 
+def test_chaos_drill_1_script_and_grafana_dashboard_metrics(tmp_path) -> None:  # type: ignore[no-untyped-def]
+    import json
+    from pathlib import Path
+
+    from scripts.chaos_drill_1_cross_citizen import run_chaos_drill_1
+    from src.api.main import METRICS_STATE
+
+    report_file = tmp_path / "chaos_drill_1_report.json"
+    report = run_chaos_drill_1(base_url=None, report_path=str(report_file))
+    assert report["drill_passed"] is True
+    assert report["cross_citizen_pii_leak_percent"] == 0.0
+    assert report["attack_attempts_total"] == 3
+    assert report["leaked_attempts"] == 0
+    assert report["streebog256_chain_valid"] is True
+    assert report_file.is_file()
+
+    dash_path = Path("nixos/grafana/dashboards/aist_152fz_uzi_dashboard.json")
+    assert dash_path.is_file()
+    dash = json.loads(dash_path.read_text(encoding="utf-8"))
+    assert len(dash["panels"]) >= 6
+    exprs = [t["expr"] for p in dash["panels"] for t in p.get("targets", [])]
+    for metric_expr in exprs:
+        assert metric_expr in METRICS_STATE
+
+
+
 
