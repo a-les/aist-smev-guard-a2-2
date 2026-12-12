@@ -103,8 +103,8 @@ in
     enable = true;
     # Доступ к порту 8000 разрешён ТОЛЬКО с защищённого шлюза VM 221 (10.221.0.21)
     extraCommands = ''
-      iptables -A INPUT -p tcp -s 10.221.0.21 --dport 8000 -j ACCEPT
-      iptables -A INPUT -p tcp --dport 8000 -j DROP
+      iptables -I INPUT 1 -p tcp --dport 8000 -j DROP
+      iptables -I INPUT 1 -p tcp -s 10.221.0.21 --dport 8000 -j ACCEPT
     '';
     allowedTCPPorts = [ 22 ];
   };

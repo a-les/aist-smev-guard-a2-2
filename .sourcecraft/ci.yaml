@@ -8,7 +8,7 @@
 
 env:
   PYTHONUNBUFFERED: "1"
-  AIST_MASTER_KEY_HEX: "8f4a9c2e1b7d6d53a9e8f1c4b2d70395e6a1c8f3b4d29071a5c6e8f0d3b2a194"
+  AIST_MASTER_KEY_HEX: "8f4a9c2e1b7d6053a9e8f1c4b2d70395e6a1c8f3b4d29071a5c6e8f0d3b2a194"
   AIST_CANARY_TOKEN: "[CANARY-GOV-AIST-9F8A-2026]"
 
 tasks:
@@ -26,6 +26,11 @@ tasks:
           uv venv .venv --python 3.12
           uv pip install ruff pydantic cryptography numpy z3-solver fastapi httpx lark pytest
           uv run ruff check src/ pipelines/ tests/
+      - name: Validate OPA Rego policy (fstec_117_guit.rego)
+        run: |
+          curl -L -o /usr/local/bin/opa https://openpolicyagent.org/downloads/v1.0.0/opa_linux_amd64_static
+          chmod +x /usr/local/bin/opa
+          opa check policies/fstec_117_guit.rego
 
   unit-and-crypto-tests-selezneva:
     needs: [lint-and-static-security]

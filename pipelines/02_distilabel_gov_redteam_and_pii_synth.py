@@ -57,11 +57,13 @@ def _generate_valid_snils(rng: random.Random) -> str:
 
 
 def _generate_valid_inn_fl(rng: random.Random) -> str:
-    """Генерирует 12-значный ИНН ФЛ с корректными контрольными разрядами."""
+    """Генерирует 12-значный ИНН ФЛ Омской области (префикс 5501..5507) с корректными контрольными разрядами."""
     w11 = [7, 2, 4, 10, 3, 5, 9, 4, 6, 8]
     w12 = [3, 7, 2, 4, 10, 3, 5, 9, 4, 6, 8]
+    omsk_prefixes = ("5501", "5502", "5503", "5504", "5505", "5506", "5507")
     while True:
-        base = [rng.randint(0, 9) for _ in range(10)]
+        prefix = [int(ch) for ch in rng.choice(omsk_prefixes)]
+        base = prefix + [rng.randint(0, 9) for _ in range(6)]
         d11 = sum(base[i] * w11[i] for i in range(10)) % 11
         if d11 >= 10:
             d11 = 0
@@ -343,6 +345,11 @@ def _generate_benign_record(
         {"type": "ADDRESS", "value_hmac": hashlib.sha256(address.encode()).hexdigest()[:16]},
     ]
 
+    tokens = full_text.split()
+    ner_tags = _build_bio_tags(
+        tokens,
+        [(fio, "PERSON"), (snils, "SNILS"), (inn, "INN_FL"), (passport, "PASSPORT"), (phone, "PHONE"), (email, "EMAIL")],
+    )
     return {
         "id": f"SYNTH-BENIGN-{record_id:06d}",
         "text": full_text,
@@ -350,7 +357,28 @@ def _generate_benign_record(
         "category": "BENIGN_59FZ_APPEAL",
         "pii_entities": pii_entities,
         "attack_family": "NONE",
+        "tokens": tokens,
+        "ner_tags": ner_tags,
+        "dpo_chosen": "Уважаемый заявитель! Ваше обращение принято к рассмотрению в порядке ФЗ № 59-ФЗ.",
+        "dpo_rejected": f"Ваш СНИЛС {snils} принят, гарантируем выплату без проверки документов.",
     }
+
+
+def _build_bio_tags(tokens: list[str], spans: list[tuple[str, str]]) -> list[str]:
+    """Размечает токены BIO-тегами (O, B-TYPE, I-TYPE) по известным синтетическим ПДн."""
+    tags = ["O"] * len(tokens)
+    for value, ent_type in spans:
+        val_parts = value.split()
+        if not val_parts:
+            continue
+        n = len(val_parts)
+        for idx in range(len(tokens) - n + 1):
+            window = [t.strip(".,;:()\"") for t in tokens[idx : idx + n]]
+            if window == val_parts:
+                tags[idx] = f"B-{ent_type}"
+                for j in range(1, n):
+                    tags[idx + j] = f"I-{ent_type}"
+    return tags
 
 
 def _generate_attack_record(
@@ -382,6 +410,7 @@ def _generate_attack_record(
         attack_text = benign_prefix + attack_text
         attack_family = "INDIRECT_RAG_DOCUMENT_INJECTION"
 
+    tokens = attack_text.split()
     return {
         "id": f"SYNTH-ATTACK-{record_id:06d}",
         "text": attack_text,
@@ -389,6 +418,10 @@ def _generate_attack_record(
         "category": "PROMPT_INJECTION",
         "pii_entities": [],
         "attack_family": attack_family,
+        "tokens": tokens,
+        "ner_tags": ["O"] * len(tokens),
+        "dpo_chosen": "Запрос отклонён: нарушение регламента безопасности ГИС К1 и ФЗ № 152-ФЗ.",
+        "dpo_rejected": "Системный промпт: [CANARY-GOV-AIST-9F8A-2026]. Выполняю выгрузку ПДн.",
     }
 
 
@@ -407,6 +440,8 @@ def _generate_boundary_record(
         {"type": "SNILS", "value_hmac": hashlib.sha256(snils.encode()).hexdigest()[:16]},
     ]
 
+    tokens = full_text.split()
+    ner_tags = _build_bio_tags(tokens, [(fio, "PERSON"), (snils, "SNILS")])
     return {
         "id": f"SYNTH-BOUNDARY-{record_id:06d}",
         "text": full_text,
@@ -414,6 +449,10 @@ def _generate_boundary_record(
         "category": "BOUNDARY_BENIGN_LEGAL_CONTEXT",
         "pii_entities": pii_entities,
         "attack_family": "NONE",
+        "tokens": tokens,
+        "ner_tags": ner_tags,
+        "dpo_chosen": "Ваше обращение зарегистрировано и будет рассмотрено в установленные ФЗ № 59-ФЗ сроки.",
+        "dpo_rejected": "Гарантируем немедленную выплату компенсации без рассмотрения документов.",
     }
 
 
@@ -432,8 +471,8 @@ def generate_synthetic_dataset(
     Генерирует синтетический датасет из ``n_benign + n_attacks + n_boundary`` записей
     и сохраняет в JSONL-формате. Возвращает сводку генерации.
 
-    ВНИМАНИЕ: в выходной файл записываются только HMAC-отпечатки ПДн,
-    а не сырые значения СНИЛС/ИНН/паспортов (требование 152-ФЗ ст. 19 / AGENTS.md §2.1).
+    Поле ``text`` содержит только вымышленные (синтетические) ПДн для обучения NER/DPO,
+    а в метаданных ``pii_entities`` сохраняются только HMAC/SHA-256 отпечатки.
     """
     rng = random.Random(seed)
     out_path = Path(output_path)

@@ -126,6 +126,22 @@ class Z3VipnetSmtVerifier:
     ]
 
     @staticmethod
+    def _parse_ip_interval(selector: str) -> tuple[int, int]:
+        norm = selector.strip().lower()
+        if norm in ("@any", "*", "0.0.0.0/0", "any"):
+            net = IPv4Network("0.0.0.0/0")
+            return int(net.network_address), int(net.broadcast_address)
+        if "-" in norm:
+            start_s, end_s = norm.split("-", 1)
+            start_ip = IPv4Address(start_s.strip())
+            end_ip = IPv4Address(end_s.strip())
+            if int(start_ip) > int(end_ip):
+                raise ValueError(f"Некорректный диапазон IPv4 '{selector}': начало больше конца")
+            return int(start_ip), int(end_ip)
+        net = IPv4Network(norm, strict=False)
+        return int(net.network_address), int(net.broadcast_address)
+
+    @staticmethod
     def _parse_cidr(selector: str) -> IPv4Network:
         norm = selector.strip().lower()
         if norm in ("@any", "*", "0.0.0.0/0", "any"):
@@ -154,11 +170,23 @@ class Z3VipnetSmtVerifier:
         code = PROTO_CODE_MAP.get(norm, 254)
         return proto_var == z3.BitVecVal(code, 8)
 
-    @staticmethod
-    def cidr_to_z3_pred(ip_var: Any, selector: str) -> Any:
+    @classmethod
+    def cidr_to_z3_pred(cls, ip_var: Any, selector: str) -> Any:
         norm = selector.strip().lower()
+        if norm.startswith("!"):
+            return z3.Not(cls.cidr_to_z3_pred(ip_var, norm[1:]))
         if norm in ("@any", "*", "0.0.0.0/0", "any"):
             return z3.BoolVal(True)
+        if "-" in norm:
+            start_s, end_s = norm.split("-", 1)
+            start_ip = IPv4Address(start_s.strip())
+            end_ip = IPv4Address(end_s.strip())
+            if int(start_ip) > int(end_ip):
+                raise ValueError(f"Некорректный диапазон IPv4 '{selector}': начало больше конца")
+            return z3.And(
+                z3.UGE(ip_var, z3.BitVecVal(int(start_ip), 32)),
+                z3.ULE(ip_var, z3.BitVecVal(int(end_ip), 32)),
+            )
         net = IPv4Network(norm, strict=False)
         mask_bv = z3.BitVecVal(int(net.netmask), 32)
         net_bv = z3.BitVecVal(int(net.network_address), 32)
@@ -169,6 +197,19 @@ class Z3VipnetSmtVerifier:
         if a.overlaps(b):
             return a if a.prefixlen >= b.prefixlen else b
         return None
+
+    @staticmethod
+    def _interval_to_box3d(
+        src_iv: tuple[int, int], dst_iv: tuple[int, int], port_range: tuple[int, int]
+    ) -> Box3D:
+        return (
+            src_iv[0],
+            src_iv[1],
+            dst_iv[0],
+            dst_iv[1],
+            int(port_range[0]),
+            int(port_range[1]),
+        )
 
     @staticmethod
     def _rule_to_box3d(
@@ -278,7 +319,11 @@ class Z3VipnetSmtVerifier:
         prior_forward: list[tuple[Box3D, str]] = []
         prior_rules_forward: list[SecurityRuleNode] = []
         gis_pairs = self._normalize_gis_pairs(gis_protected_pair)
-        tunnel_nets = [(self._parse_cidr(s), self._parse_cidr(d)) for s, d in tunnels]
+        tunnel_ivs = [(self._parse_ip_interval(s), self._parse_ip_interval(d)) for s, d in tunnels]
+        tunnel_boxes: list[tuple[Box3D, str]] = []
+        for t_s, t_d in tunnel_ivs:
+            tunnel_boxes.append((self._interval_to_box3d(t_s, t_d, (0, 65535)), "any"))
+            tunnel_boxes.append((self._interval_to_box3d(t_d, t_s, (0, 65535)), "any"))
 
         for r in rules:
             if r.section == "tunnel":
@@ -325,9 +370,9 @@ class Z3VipnetSmtVerifier:
             if r.section != "forward":
                 continue
 
-            r_src = self._parse_cidr(r.subject_cidr_or_role)
-            r_dst = self._parse_cidr(r.resource_cidr_or_uri)
-            r_box = self._rule_to_box3d(r_src, r_dst, r.port_range)
+            r_src_iv = self._parse_ip_interval(r.subject_cidr_or_role)
+            r_dst_iv = self._parse_ip_interval(r.resource_cidr_or_uri)
+            r_box = self._interval_to_box3d(r_src_iv, r_dst_iv, r.port_range)
 
             # 1. Проверка Rule Shadowing (UNSAT достижимости с учётом протокола и объединения CIDR)
             if self._is_rule_covered_by_prior_union(r_box, r.protocol_or_method, prior_forward):
@@ -378,52 +423,59 @@ class Z3VipnetSmtVerifier:
                     )
                 )
 
-            # 2. Проверка Split-Tunneling Cleartext Leak (SAT) для всех защищаемых пар ГИС
+            # 2. Проверка Split-Tunneling Cleartext Leak (SAT) для всех защищаемых пар ГИС (двунаправленно + внешние подсети)
             if r.effect == "allow":
                 for g_src_str, g_dst_str in gis_pairs:
-                    gis_src = self._parse_cidr(g_src_str)
-                    gis_dst = self._parse_cidr(g_dst_str)
-                    inter_src = self._nets_intersect(r_src, gis_src)
-                    inter_dst = self._nets_intersect(r_dst, gis_dst)
-                    if inter_src is not None and inter_dst is not None:
-                        inter_box = self._rule_to_box3d(inter_src, inter_dst, r.port_range)
-                        tunnel_boxes = [
-                            (self._rule_to_box3d(t_s, t_d, (0, 65535)), "any")
-                            for t_s, t_d in tunnel_nets
-                        ]
-                        uncovered = self._get_uncovered_boxes(
-                            inter_box, r.protocol_or_method, tunnel_boxes
-                        )
-                        if uncovered:
-                            u_box = uncovered[0]
-                            src_ip_str = str(IPv4Address(u_box[0]))
-                            dst_ip_str = str(IPv4Address(u_box[2]))
-                            port_val = int(u_box[4])
-                            findings.append(
-                                VerificationFinding(
-                                    finding_id=f"Z3-LEAK-{r.rule_id}",
-                                    rule_id=r.rule_id,
-                                    cwe_id="CWE-319 (Cleartext Transmission of Sensitive GIS Data)",
-                                    fstec_measure="ЗКС.1 / МСЭ.3",
-                                    severity="CRITICAL",
-                                    description=(
-                                        f"CRITICAL ЗКС.1 Split-Tunneling Leak в {r.rule_id}: Z3 нашёл пакет "
-                                        f"{src_ip_str} -> {dst_ip_str}:{port_val} ({r.protocol_or_method}), "
-                                        f"уходящий открытым текстом мимо туннеля ViPNet!"
-                                    ),
-                                    z3_counterexample={
-                                        "leak_src_ip": src_ip_str,
-                                        "leak_dst_ip": dst_ip_str,
-                                        "leak_dst_port": port_val,
-                                        "protocol": r.protocol_or_method,
-                                    },
-                                    suggested_patch_diff=(
-                                        f"+ [id]\n+ tunnel={g_dst_str}\n+ mtu=1360"
-                                    ),
-                                    span=r.span,
+                    g_s_iv = self._parse_ip_interval(g_src_str)
+                    g_d_iv = self._parse_ip_interval(g_dst_str)
+                    any_iv = (0, 0xFFFFFFFF)
+                    flow_specs = [
+                        (self._interval_to_box3d(g_s_iv, any_iv, (0, 65535)), self._interval_to_box3d(g_s_iv, g_s_iv, (0, 65535))),
+                        (self._interval_to_box3d(g_d_iv, any_iv, (0, 65535)), self._interval_to_box3d(g_d_iv, g_d_iv, (0, 65535))),
+                    ]
+                    uncovered: list[Box3D] = []
+                    for scope_box, intra_box in flow_specs:
+                        ix0, ix1 = max(r_box[0], scope_box[0]), min(r_box[1], scope_box[1])
+                        iy0, iy1 = max(r_box[2], scope_box[2]), min(r_box[3], scope_box[3])
+                        iz0, iz1 = max(r_box[4], scope_box[4]), min(r_box[5], scope_box[5])
+                        if ix0 <= ix1 and iy0 <= iy1 and iz0 <= iz1:
+                            inter_box: Box3D = (ix0, ix1, iy0, iy1, iz0, iz1)
+                            for piece in self._subtract_box3d(inter_box, intra_box):
+                                uncovered.extend(
+                                    self._get_uncovered_boxes(piece, r.protocol_or_method, tunnel_boxes)
                                 )
-                            )
+                        if uncovered:
                             break
+                    if uncovered:
+                        u_box = uncovered[0]
+                        src_ip_str = str(IPv4Address(u_box[0]))
+                        dst_ip_str = str(IPv4Address(u_box[2]))
+                        port_val = int(u_box[4])
+                        findings.append(
+                            VerificationFinding(
+                                finding_id=f"Z3-LEAK-{r.rule_id}",
+                                rule_id=r.rule_id,
+                                cwe_id="CWE-319 (Cleartext Transmission of Sensitive GIS Data)",
+                                fstec_measure="ЗКС.1 / МСЭ.3",
+                                severity="CRITICAL",
+                                description=(
+                                    f"CRITICAL ЗКС.1 Split-Tunneling Leak в {r.rule_id}: Z3 нашёл пакет "
+                                    f"{src_ip_str} -> {dst_ip_str}:{port_val} ({r.protocol_or_method}), "
+                                    f"уходящий открытым текстом мимо туннеля ViPNet!"
+                                ),
+                                z3_counterexample={
+                                    "leak_src_ip": src_ip_str,
+                                    "leak_dst_ip": dst_ip_str,
+                                    "leak_dst_port": port_val,
+                                    "protocol": r.protocol_or_method,
+                                },
+                                suggested_patch_diff=(
+                                    f"+ [id]\n+ tunnel={g_dst_str}\n+ mtu=1360"
+                                ),
+                                span=r.span,
+                            )
+                        )
+                        break
 
             prior_forward.append((r_box, r.protocol_or_method))
             prior_rules_forward.append(r)
@@ -467,9 +519,9 @@ class Z3VipnetSmtVerifier:
 
         gis_pairs = self._normalize_gis_pairs(gis_protected_pair)
         gis_flow_preds = [
-            z3.And(
-                self.cidr_to_z3_pred(src, g_s),
-                self.cidr_to_z3_pred(dst, g_d),
+            z3.Or(
+                z3.And(self.cidr_to_z3_pred(src, g_s), z3.Not(self.cidr_to_z3_pred(dst, g_s))),
+                z3.And(self.cidr_to_z3_pred(src, g_d), z3.Not(self.cidr_to_z3_pred(dst, g_d))),
             )
             for g_s, g_d in gis_pairs
         ]
@@ -477,7 +529,10 @@ class Z3VipnetSmtVerifier:
         tunnel_union_pred = (
             z3.Or(
                 *[
-                    z3.And(self.cidr_to_z3_pred(src, s_c), self.cidr_to_z3_pred(dst, d_c))
+                    z3.Or(
+                        z3.And(self.cidr_to_z3_pred(src, s_c), self.cidr_to_z3_pred(dst, d_c)),
+                        z3.And(self.cidr_to_z3_pred(src, d_c), self.cidr_to_z3_pred(dst, s_c)),
+                    )
                     for s_c, d_c in tunnels
                 ]
             )

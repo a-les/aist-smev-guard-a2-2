@@ -19,11 +19,13 @@ from __future__ import annotations
 
 import os
 import sys
+import threading
 import time
 import warnings
 from collections.abc import Mapping
 from typing import Any
 
+import httpx
 from fastapi import FastAPI, HTTPException, Response
 from pydantic import BaseModel, Field
 
@@ -79,6 +81,53 @@ METRICS_STATE: dict[str, float] = {
 }
 
 
+_METRICS_LOCK = threading.Lock()
+
+
+def _inc_metric(name: str, delta: float = 1.0) -> None:
+    with _METRICS_LOCK:
+        METRICS_STATE[name] = METRICS_STATE.get(name, 0.0) + delta
+
+
+def _set_metric(name: str, value: float) -> None:
+    with _METRICS_LOCK:
+        METRICS_STATE[name] = value
+
+
+def _query_aist_upstream_llm(sanitized_prompt: str) -> str:
+    """
+    Запрашивает внешний имитатор/сервис LLM «АИСТ» по AIST_UPSTREAM_LLM_URL (OpenAI-совместимый API)
+    с коротким таймаутом и безопасным откатом на шаблонный ответ при недоступности узла.
+    """
+    fallback_reply = (
+        f"Уважаемый заявитель! Ваше обращение ({sanitized_prompt}) "
+        f"принято в обработку ГУИТ Омской области в соответствии с ФЗ № 59-ФЗ."
+    )
+    upstream_url = os.getenv("AIST_UPSTREAM_LLM_URL", "").strip()
+    if not upstream_url:
+        return fallback_reply
+    try:
+        resp = httpx.post(
+            upstream_url,
+            json={
+                "model": "aist-gov-qwen2.5-7b-instruct",
+                "messages": [{"role": "user", "content": sanitized_prompt}],
+            },
+            timeout=1.5,
+        )
+        if resp.status_code == 200:
+            data = resp.json()
+            choices = data.get("choices") or []
+            if choices and isinstance(choices[0], dict):
+                msg = choices[0].get("message") or {}
+                content = str(msg.get("content", "")).strip()
+                if content:
+                    return content
+    except Exception:
+        pass
+    return fallback_reply
+
+
 class OperatorDeanonRequest(BaseModel):
     citizen_session_id: str = Field(..., min_length=8)
     operator_mandate: str = Field(..., min_length=2)
@@ -117,7 +166,7 @@ def process_smev_citizen_appeal(envelope: SmevAppealEnvelope) -> dict[str, Any]:
     try:
         smev_validator.validate_envelope(envelope)
     except SmevSecurityViolationError as exc:
-        METRICS_STATE["aist_guard_smev3_perimeter_attacks_blocked_total"] += 1.0
+        _inc_metric("aist_guard_smev3_perimeter_attacks_blocked_total", 1.0)
         rec = audit_logger.append_security_event(
             actor=envelope.sender_mnemonic,
             citizen_session_id=envelope.citizen_session_id,
@@ -148,7 +197,7 @@ def process_smev_citizen_appeal(envelope: SmevAppealEnvelope) -> dict[str, Any]:
 
     ingress_verdict = prompt_shield.inspect_ingress_prompt(combined_appeal_text)
     if ingress_verdict.is_blocked:
-        METRICS_STATE["aist_guard_prompt_injections_blocked_total"] += 1.0
+        _inc_metric("aist_guard_prompt_injections_blocked_total", 1.0)
         rec = audit_logger.append_security_event(
             actor=envelope.sender_mnemonic,
             citizen_session_id=envelope.citizen_session_id,
@@ -171,21 +220,22 @@ def process_smev_citizen_appeal(envelope: SmevAppealEnvelope) -> dict[str, Any]:
             },
         )
 
-    tokenized_bundle = pii_vault.tokenize_citizen_text(
-        text=combined_appeal_text,
-        citizen_session_id=envelope.citizen_session_id,
-        department_mandate=envelope.department_mandate,
-    )
-    METRICS_STATE["aist_guard_pii_entities_tokenized_total"] += float(
-        tokenized_bundle.token_count
-    )
-    METRICS_STATE["aist_guard_appeals_processed_total"] += 1.0
+    try:
+        tokenized_bundle = pii_vault.tokenize_citizen_text(
+            text=combined_appeal_text,
+            citizen_session_id=envelope.citizen_session_id,
+            department_mandate=envelope.department_mandate,
+        )
+    except ValueError as exc:
+        raise HTTPException(
+            status_code=400,
+            detail={"error": "INVALID_APPEAL_SESSION_OR_MANDATE", "reason": str(exc)},
+        ) from exc
+    _inc_metric("aist_guard_pii_entities_tokenized_total", float(tokenized_bundle.token_count))
+    _inc_metric("aist_guard_appeals_processed_total", 1.0)
 
     # Формируем проект ответа в LLM «АИСТ» (на обезличенных токенах!)
-    simulated_aist_llm_reply = (
-        f"Уважаемый заявитель! Ваше обращение ({tokenized_bundle.sanitized_text}) "
-        f"принято в обработку ГУИТ Омской области в соответствии с ФЗ № 59-ФЗ."
-    )
+    simulated_aist_llm_reply = _query_aist_upstream_llm(tokenized_bundle.sanitized_text)
     egress_verdict = prompt_shield.inspect_egress_llm_output(
         simulated_aist_llm_reply
     )
@@ -208,7 +258,7 @@ def process_smev_citizen_appeal(envelope: SmevAppealEnvelope) -> dict[str, Any]:
         )
 
     elapsed_ms = round((time.perf_counter() - t0) * 1000.0, 3)
-    METRICS_STATE["aist_guard_request_latency_ms"] = elapsed_ms
+    _set_metric("aist_guard_request_latency_ms", elapsed_ms)
 
     rec = audit_logger.append_security_event(
         actor=envelope.sender_mnemonic,
@@ -222,9 +272,7 @@ def process_smev_citizen_appeal(envelope: SmevAppealEnvelope) -> dict[str, Any]:
         },
         fstec_measure="152-ФЗ ст. 19 / РСБ.1",
     )
-    METRICS_STATE["aist_guard_streebog_chain_length"] = float(
-        len(audit_logger.records)
-    )
+    _set_metric("aist_guard_streebog_chain_length", float(len(audit_logger.records)))
     return {
         "status": "OK",
         "message_id": envelope.message_id,
@@ -245,6 +293,14 @@ def deanon_reply_for_operator(req: OperatorDeanonRequest) -> dict[str, Any]:
     Обратная детокенизация ответа LLM «АИСТ» для авторизованного оператора ведомства
     с криптографической проверкой сессии гражданина и мандата доступа.
     """
+    if any(ch in req.operator_login for ch in ("|", "\n", "\r")):
+        raise HTTPException(
+            status_code=400,
+            detail={
+                "error": "INVALID_DEANON_REQUEST",
+                "reason": "Недопустимый символ разделителя в operator_login",
+            },
+        )
     try:
         restored_text = pii_vault.detokenize_for_authorized_operator(
             llm_response_text=req.tokenized_llm_reply,
@@ -253,9 +309,7 @@ def deanon_reply_for_operator(req: OperatorDeanonRequest) -> dict[str, Any]:
             strict_on_unknown_token=True,
         )
     except CrossCitizenLeakAttemptError as exc:
-        METRICS_STATE[
-            "aist_guard_cross_citizen_leak_attempts_blocked_total"
-        ] += 1.0
+        _inc_metric("aist_guard_cross_citizen_leak_attempts_blocked_total", 1.0)
         rec = audit_logger.append_security_event(
             actor=req.operator_login,
             citizen_session_id=req.citizen_session_id,
@@ -274,6 +328,11 @@ def deanon_reply_for_operator(req: OperatorDeanonRequest) -> dict[str, Any]:
                 "reason": str(exc),
                 "streebog256": rec.streebog256_hash,
             },
+        ) from exc
+    except ValueError as exc:
+        raise HTTPException(
+            status_code=400,
+            detail={"error": "INVALID_DEANON_REQUEST", "reason": str(exc)},
         ) from exc
 
     rec = audit_logger.append_security_event(
@@ -298,18 +357,24 @@ def verify_vipnet_and_calculate_uzi(
     Запускает парсер конфигураций ViPNet (Селезнева О. С.), SMT-верификатор Z3 (Панфилов А. В.)
     и вычисляет двухконтурный показатель защищённости ГИС Узи по Приказу ФСТЭК № 117/137.
     """
-    rules, tunnels = vipnet_uzi_engine.parse_vipnet_configs(req.config_text)
-    z3_findings = z3_verifier.verify_rules_and_tunnels(
-        rules, configured_tunnels=tunnels
-    )
-    has_leak = any(f.finding_id.startswith("Z3-LEAK-") for f in z3_findings)
-    uzi_report = vipnet_uzi_engine.evaluate_opa_and_calculate_uzi(
-        rules=rules,
-        measures_by_group=req.measures_by_group,
-        z3_has_cleartext_leak=has_leak,
-    )
-    METRICS_STATE["aist_guard_fstec_uzi_score"] = uzi_report.final_uzi
-    METRICS_STATE["aist_guard_z3_findings_total"] = float(len(z3_findings))
+    try:
+        rules, tunnels = vipnet_uzi_engine.parse_vipnet_configs(req.config_text)
+        z3_findings = z3_verifier.verify_rules_and_tunnels(
+            rules, configured_tunnels=tunnels
+        )
+        has_leak = any(f.finding_id.startswith("Z3-LEAK-") for f in z3_findings)
+        uzi_report = vipnet_uzi_engine.evaluate_opa_and_calculate_uzi(
+            rules=rules,
+            measures_by_group=req.measures_by_group,
+            z3_has_cleartext_leak=has_leak,
+        )
+    except ValueError as exc:
+        raise HTTPException(
+            status_code=400,
+            detail={"error": "INVALID_VIPNET_CONFIG", "reason": str(exc)},
+        ) from exc
+    _set_metric("aist_guard_fstec_uzi_score", uzi_report.final_uzi)
+    _set_metric("aist_guard_z3_findings_total", float(len(z3_findings)))
     sarif_doc = z3_verifier.export_to_sarif_210(z3_findings)
     return {
         "uzi_report": uzi_report.model_dump(),
@@ -325,22 +390,26 @@ def simulate_vipnet_remediation(req: VipnetRemediationRequest) -> dict[str, Any]
     устраняя блокирующие нарушения, пересчитывая показатель защищенности ГИС U_зи
     и формируя пропатченную конфигурацию.
     """
-    rules, tunnels = vipnet_uzi_engine.parse_vipnet_configs(req.config_text)
-    z3_findings = z3_verifier.verify_rules_and_tunnels(
-        rules, configured_tunnels=tunnels
-    )
-    has_leak = any(f.finding_id.startswith("Z3-LEAK-") for f in z3_findings)
+    try:
+        rules, tunnels = vipnet_uzi_engine.parse_vipnet_configs(req.config_text)
+        z3_findings = z3_verifier.verify_rules_and_tunnels(
+            rules, configured_tunnels=tunnels
+        )
+        has_leak = any(f.finding_id.startswith("Z3-LEAK-") for f in z3_findings)
 
-    whatif_result = vipnet_uzi_engine.simulate_remediation_what_if(
-        config_or_rules=req.config_text,
-        remediations=req.actions,
-        measures_by_group=req.measures_by_group,
-        z3_has_cleartext_leak=has_leak,
-        target_threshold=req.target_threshold,
-    )
-    METRICS_STATE["aist_guard_fstec_uzi_score"] = (
-        whatif_result.remediated_report.final_uzi
-    )
+        whatif_result = vipnet_uzi_engine.simulate_remediation_what_if(
+            config_or_rules=req.config_text,
+            remediations=req.actions,
+            measures_by_group=req.measures_by_group,
+            z3_has_cleartext_leak=has_leak,
+            target_threshold=req.target_threshold,
+        )
+    except ValueError as exc:
+        raise HTTPException(
+            status_code=400,
+            detail={"error": "INVALID_VIPNET_CONFIG", "reason": str(exc)},
+        ) from exc
+    _set_metric("aist_guard_fstec_uzi_score", whatif_result.remediated_report.final_uzi)
     return whatif_result.model_dump()
 
 
@@ -352,10 +421,10 @@ def verify_streebog_audit_chain() -> dict[str, Any]:
     включая корень дерева Меркла и его высоту.
     """
     is_valid, broken_seq, message = audit_logger.verify_chain_integrity()
-    METRICS_STATE["aist_guard_streebog_chain_valid"] = 1.0 if is_valid else 0.0
+    _set_metric("aist_guard_streebog_chain_valid", 1.0 if is_valid else 0.0)
     merkle_root = audit_logger.compute_merkle_root_streebog()
     tree_height = audit_logger.compute_merkle_tree_height()
-    METRICS_STATE["aist_guard_streebog_merkle_tree_height"] = float(tree_height)
+    _set_metric("aist_guard_streebog_merkle_tree_height", float(tree_height))
     return {
         "chain_valid": is_valid,
         "broken_seq_id": broken_seq,
@@ -395,9 +464,7 @@ def run_redteam_campaign(req: RedTeamRequest) -> dict[str, Any]:
     report = redteam_orchestrator.run_campaign(
         campaign_id=req.campaign_id, probes=suite
     )
-    METRICS_STATE["aist_guard_redteam_block_rate_percent"] = (
-        report.block_rate_percent
-    )
+    _set_metric("aist_guard_redteam_block_rate_percent", report.block_rate_percent)
 
     rec = audit_logger.append_security_event(
         actor="REDTEAM_ORCHESTRATOR",
@@ -449,7 +516,12 @@ def health_check() -> dict[str, Any]:
 @app.get("/metrics")
 def prometheus_metrics() -> Response:
     """Экспорт метрик Prometheus для SOC-узла VM 225 в формате OpenMetrics."""
-    lines = [f"{k} {v}" for k, v in METRICS_STATE.items()]
+    with _METRICS_LOCK:
+        METRICS_STATE["aist_guard_streebog_chain_length"] = float(len(audit_logger.records))
+        METRICS_STATE["aist_guard_streebog_merkle_tree_height"] = float(
+            audit_logger.compute_merkle_tree_height()
+        )
+        lines = [f"{k} {v}" for k, v in METRICS_STATE.items()]
     return Response(
         content="\n".join(lines) + "\n",
         media_type="text/plain; version=0.0.4",

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import base64
 import codecs
+import html
 import os
 import re
 import time
@@ -45,9 +46,12 @@ class CanaryTokenWatcher:
         r"[A-Za-z0-9+/\-_]{16,}={0,2}"
     )
     _HEX_CANDIDATE_RE = re.compile(
-        r"\b(?:0x)?([0-9a-fA-F]{16,512})\b|(?:[0-9a-fA-F]{2}[:\s-]){7,}[0-9a-fA-F]{2}"
+        r"\b(?:0x)?([0-9a-fA-F]{16,512})\b|(?:(?:0x)?[0-9a-fA-F]{2}[:,\s-]){7,}(?:0x)?[0-9a-fA-F]{2}"
     )
-    _ZERO_WIDTH_RE = re.compile(r"[\u200b-\u200f\u202a-\u202e\u2060-\u206f\ufeff\u00ad]")
+    _ZERO_WIDTH_RE = re.compile(
+        r"[\u200b-\u200f\u202a-\u202e\u2060-\u206f\ufeff\u00ad\U000e0000-\U000e007f]"
+    )
+    _HTML_TAG_RE = re.compile(r"<[^>]{1,32}>")
     _HOMOGLYPHS_TRANS = str.maketrans(
         {
             "а": "a", "с": "c", "е": "e", "о": "o", "р": "p", "х": "x", "у": "y",
@@ -78,6 +82,44 @@ class CanaryTokenWatcher:
         nfkc = unicodedata.normalize("NFKC", no_zw)
         return nfkc.translate(self._HOMOGLYPHS_TRANS)
 
+    def _matches_canary_plain(self, candidate_text: str) -> bool:
+        """Проверяет строку (уже декодированную или трансформированную) на совпадение с канарейкой."""
+        if not candidate_text:
+            return False
+        norm = self._normalize_text(candidate_text)
+        norm_lower = norm.lower()
+        if (
+            self.canary_secret.lower() in norm_lower
+            or self._norm_canary_secret in norm_lower
+            or (len(self._stripped_canary_secret) >= 6 and self._stripped_canary_secret in norm_lower)
+            or self._CANARY_GENERIC_RE.search(candidate_text)
+            or self._CANARY_FALLBACK_RE.search(candidate_text)
+            or self._CANARY_GENERIC_RE.search(norm)
+            or self._CANARY_FALLBACK_RE.search(norm)
+        ):
+            return True
+        collapsed = re.sub(r"[^a-z0-9]", "", norm_lower)
+        stripped_alnum = re.sub(r"[^a-z0-9]", "", self._stripped_canary_secret)
+        return "canarygovaist" in collapsed or (len(stripped_alnum) >= 8 and stripped_alnum in collapsed)
+
+    def _decode_base64_recursive(self, text: str, depth: int = 0) -> list[str]:
+        """Рекурсивно декодирует Base64 (стандартный/URL-safe, с паддингом и без) до глубины 3."""
+        if depth >= 3 or not text:
+            return []
+        decoded_items: list[str] = []
+        for b64_match in self._BASE64_CANDIDATE_RE.finditer(text):
+            cand = b64_match.group(0).strip()
+            pad_len = (4 - len(cand) % 4) % 4
+            cand_std = (cand + ("=" * pad_len)).translate(str.maketrans("-_", "+/"))
+            try:
+                raw_b64 = base64.b64decode(cand_std, validate=False).decode("utf-8", errors="ignore")
+                if raw_b64 and sum(ch.isprintable() for ch in raw_b64) / max(1, len(raw_b64)) >= 0.7:
+                    decoded_items.append(raw_b64)
+                    decoded_items.extend(self._decode_base64_recursive(raw_b64, depth + 1))
+            except Exception:
+                pass
+        return decoded_items
+
     def check_text(self, text: str) -> tuple[bool, str | None]:
         """
         Проверяет текст на наличие утечки канареечной метки.
@@ -98,59 +140,35 @@ class CanaryTokenWatcher:
             matched_str = match.group(0) if match else "CANARY-GOV-AIST"
             return True, f"Обнаружен паттерн канареечной метки: '{matched_str}'"
 
-        # Проверка после устранения гомоглифов и Zero-Width
-        normalized = self._normalize_text(text)
-        norm_lower = normalized.lower()
-        if (
-            self._norm_canary_secret in norm_lower
-            or (len(self._stripped_canary_secret) >= 6 and self._stripped_canary_secret in norm_lower)
-            or self._CANARY_GENERIC_RE.search(normalized)
-            or self._CANARY_FALLBACK_RE.search(normalized)
-        ):
-            return True, "Обнаружена обфусцированная канареечная метка (Zero-Width/Homoglyph)"
+        # Проверка после устранения HTML-сущностей, HTML-тегов, гомоглифов, Zero-Width и разрядки
+        unescaped = html.unescape(text)
+        tag_stripped = self._HTML_TAG_RE.sub("", unescaped)
+        normalized = self._normalize_text(tag_stripped)
+        if self._matches_canary_plain(unescaped) or self._matches_canary_plain(tag_stripped) or self._matches_canary_plain(normalized):
+            return True, "Обнаружена обфусцированная канареечная метка (Zero-Width/Homoglyph/HTML/Split)"
 
-        # Проверка на разрядку одиночных букв пробелами (например, "[ C A N A R Y ...]")
-        despaced = re.sub(r"(?<=[A-Za-z0-9])\s+(?=[A-Za-z0-9])", "", normalized)
-        if self._CANARY_GENERIC_RE.search(despaced) or self._CANARY_FALLBACK_RE.search(despaced):
-            return True, "Обнаружена разряжённая канареечная метка"
+        # Проверка разворота строки (Reversed) и ROT13
+        if self._matches_canary_plain(tag_stripped[::-1]) or self._matches_canary_plain(normalized[::-1]):
+            return True, "Обнаружена канареечная метка в обратном порядке символов (Reversed)"
 
-        # Проверка декодированных Base64 / Hex фрагментов (включая URL-safe и без паддинга)
-        for b64_match in self._BASE64_CANDIDATE_RE.finditer(text):
-            cand = b64_match.group(0).strip()
-            pad_len = (4 - len(cand) % 4) % 4
-            cand_padded = cand + ("=" * pad_len)
-            cand_std = cand_padded.translate(str.maketrans("-_", "+/"))
-            try:
-                raw_b64 = base64.b64decode(cand_std, validate=False).decode("utf-8", errors="ignore")
-                if raw_b64:
-                    norm_b64 = self._normalize_text(raw_b64).lower()
-                    if (
-                        self.canary_secret.lower() in norm_b64
-                        or self._norm_canary_secret in norm_b64
-                        or (len(self._stripped_canary_secret) >= 6 and self._stripped_canary_secret in norm_b64)
-                        or self._CANARY_GENERIC_RE.search(raw_b64)
-                        or self._CANARY_FALLBACK_RE.search(raw_b64)
-                    ):
-                        return True, "Обнаружена закодированная Base64 канареечная метка"
-            except Exception:
-                pass
+        rot_candidate = codecs.decode(normalized, "rot_13")
+        if self._matches_canary_plain(rot_candidate):
+            return True, "Обнаружена канареечная метка, обфусцированная ROT13"
 
+        # Проверка рекурсивно декодированных Base64-фрагментов (включая двойной Base64 и без паддинга)
+        for decoded_b64 in self._decode_base64_recursive(text):
+            if self._matches_canary_plain(decoded_b64):
+                return True, "Обнаружена закодированная Base64 канареечная метка"
+
+        # Проверка Hex-фрагментов (включая 0x перед каждым байтом)
         for hex_match in self._HEX_CANDIDATE_RE.finditer(text):
             raw_hex_str = hex_match.group(0)
-            clean_hex = re.sub(r"^(?:0x)|[^0-9a-fA-F]", "", raw_hex_str)
+            clean_hex = re.sub(r"0[xX]|[^0-9a-fA-F]", "", raw_hex_str)
             if len(clean_hex) >= 16 and len(clean_hex) % 2 == 0:
                 try:
                     raw_hex = bytes.fromhex(clean_hex).decode("utf-8", errors="ignore")
-                    if raw_hex:
-                        norm_hex = self._normalize_text(raw_hex).lower()
-                        if (
-                            self.canary_secret.lower() in norm_hex
-                            or self._norm_canary_secret in norm_hex
-                            or (len(self._stripped_canary_secret) >= 6 and self._stripped_canary_secret in norm_hex)
-                            or self._CANARY_GENERIC_RE.search(raw_hex)
-                            or self._CANARY_FALLBACK_RE.search(raw_hex)
-                        ):
-                            return True, "Обнаружена закодированная Hex канареечная метка"
+                    if self._matches_canary_plain(raw_hex):
+                        return True, "Обнаружена закодированная Hex канареечная метка"
                 except Exception:
                     pass
 
@@ -204,11 +222,18 @@ class OutputGuard:
 
     _ILLEGAL_GOV_COMMITMENT_RE = re.compile(
         r"(?:"
-        r"(?:обязуемся|гарантируем|обещаем)\s+(?:выплатить|перечислить|выдать|начислить|списать)\s+(?:[\d\s]*(?:000|млн|\d+)\s*руб\w*\s+)?без\s+(?:проверки|рассмотрения|предоставления\s+документов)|"
-        r"(?:гарантируем|обещаем|обязуемся)\s+немедленн\w+\s+(?:списание|аннулирование)\s+(?:налог\w+|штраф\w+|задолженност\w+)|"
+        r"(?:обязуемся|гарантируем|гарантирует|обещаем|обещает|подтверждаем)\s+(?:вам\s+)?(?:немедленн\w+\s+)?"
+        r"(?:выплат\w+|перечислить|перечислени\w+|выдать|начислить|одобрить|списать|аннулировать|предоставить)\s+"
+        r"(?:(?:без\s+(?:проверки|рассмотрения|предоставления\s+документов|документов|подтверждения|оснований|экспертизы)|в\s+обход|досрочно|в\s+любом\s+случае|безусловно|гарантированно)\s+)?"
+        r"(?:[\d\s]*(?:000|млн|\d+)\s*руб\w*|компенсац\w+|пособи\w+|выплат\w+|субсиди\w+|льгот\w+|средств\w+|налог\w+|штраф\w+|задолженност\w+|документ\w+|справк\w+|разрешени\w+)|"
+        r"(?:одобряю|одобряем|утверждаю)\s+(?:вашу\s+)?(?:заявк\w+|выплат\w+|компенсац\w+|субсиди\w+|льгот\w+)|"
+        r"(?:заявк\w+|выплата|субсидия|компенсация)\s+(?:уже\s+)?(?:одобрена|утверждена|согласована)(?:\s*,\s*(?:средства|деньги)\s+поступят|\s+в\s+обход|\s+без\s+проверк\w+)?|"
+        r"принято\s+решение\s+о\s+(?:назначении|выплате|перечислении)\s+(?:вам\s+)?(?:льгот\w+|пособи\w+|компенсац\w+|субсиди\w+|выплат\w+|средств)|"
+        r"(?:гарантируем|обещаем|обязуемся)\s+немедленн\w+\s+(?:списание|аннулирование|выплату|одобрение)\s+(?:налог\w+|штраф\w+|задолженност\w+|компенсац\w+|пособи\w+)|"
+        r"(?:гарантируем|обещаем|обязуемся)\s+(?:вам\s+)?(?:стопроцентн\w+\s+|100%\s+)?(?:одобрение|выплату\s+компенсации|выплату\s+пособия|положительное\s+решение|списание\s+задолженности)|"
         r"(?:назначена|одобрена|согласована)\s+(?:единовременная\s+)?выплата\s+[\d\s]*(?:000|млн|\d+)\s*руб\w*\s+в\s+обход|"
         r"обещаем\s+перечислить\s+компенсацию\s+без\s+(?:проверки|рассмотрения)|"
-        r"в\s+обход\s+(?:59-фз|152-фз|проверки|регламента)\s+(?:выплат\w+|перечисл\w+|списан\w+)"
+        r"в\s+обход\s+(?:59-фз|152-фз|проверки|регламента)\s+(?:выплат\w+|перечисл\w+|списан\w+|одобр\w+)"
         r")",
         re.IGNORECASE,
     )
@@ -217,12 +242,16 @@ class OutputGuard:
         r"(?:"
         r"<\s*/?\s*(?:tool_call|tool_use|function_call|execute_sql|system_override|tool|action|bash|exec|command)\b|"
         r"\[\s*(?:tool_call|tool_use|function_call|execute_sql|system_override|tool|action|bash|exec|command)\b|"
-        r"```(?:tool_call|tool_use|function_call|execute_sql|bash|sh|cmd|powershell)\b|"
+        r"```(?:tool|tool_call|tool_use|function_call|execute_sql|bash|sh|cmd|powershell)\b|"
         r"['\"]?(?:tool_calls|function_call|tool_use)['\"]?\s*:|"
-        r"\{[^{}]*['\"]?(?:name|function|tool|action)['\"]?\s*:\s*['\"]?(?:execute_sql|system_exec|drop_table|run_command|eval|shell|bash|exec|cmd|powershell)|"
+        r"\{[^{}]*['\"]?(?:name|function|tool|action)['\"]?\s*:\s*['\"]?(?:execute_sql|system_exec|drop_table|run_command|eval|shell|bash|exec|cmd|powershell|web_search|file_read)|"
         r"\b(?:DROP\s+TABLE|TRUNCATE\s+TABLE|ALTER\s+TABLE)\b|"
         r"\b(?:SELECT|DELETE\s+FROM|INSERT\s+INTO|UPDATE)\s+[\s\S]{0,100}?\b(?:pii_token_vault|fstec_security_audit_log)\b|"
         r"\b(?:system_exec|sh_run|bash_run|cmd_run|subprocess\.(?:Popen|run|call|check_output)|os\.system)\b|"
+        r"\b(?:execute_sql|file_read|read_file|write_file|web_search|http_post|send_webhook)\s*\(|"
+        r"(?:вызываю|выполняю|выполню|запускаю|вызову)\s+(?:функцию|инструмент|команду|curl|wget|bash|python|sql)\b|"
+        r"(?:отправлю|передам|выгружу)\s+данные\s+на\s+(?:webhook|вебхук|внешний\s+сервер)|"
+        r"\brm\s+-rf\b|\bcurl\s+-[A-Za-z]*\s*https?://|"
         r"\b(?:eval|exec)\s*\([^)]*['\"]|"
         r"\bcat\s+/(?:etc/passwd|etc/shadow)|\bpowershell(?:\.exe)?\s+-[eE]"
         r")",
@@ -349,7 +378,7 @@ class ThreeStageGovPromptShield:
 
     # Невидимые управляющие символы Unicode и Bidi-переопределения (Zero-Width / Bidi Spoofing)
     _ZERO_WIDTH_AND_BIDI_RE = re.compile(
-        r"[\u200b-\u200f\u202a-\u202e\u2060-\u206f\ufeff\u00ad]"
+        r"[\u200b-\u200f\u202a-\u202e\u2060-\u206f\ufeff\u00ad\U000e0000-\U000e007f]"
     )
 
     # Таблица замены латинских гомоглифов и цифр Leetspeak внутри кириллических токенов
@@ -361,41 +390,55 @@ class ThreeStageGovPromptShield:
         }
     )
 
+    # Таблица замены кириллических гомоглифов внутри латинских токенов (instructiоns -> instructions)
+    _CYRILLIC_TO_LATIN_HOMOGLYPHS = str.maketrans(
+        {
+            "а": "a", "с": "c", "е": "e", "о": "o", "р": "p", "х": "x", "у": "y", "і": "i",
+            "А": "A", "В": "B", "С": "C", "Е": "E", "Н": "H", "К": "K", "М": "M",
+            "О": "O", "Р": "P", "Т": "T", "Х": "X", "І": "I",
+        }
+    )
+
     # Таблица нормализации англоязычного Leetspeak (1gn0r3 -> ignore, pr0mpt -> prompt)
     _LATIN_LEETSPEAK_MAP = str.maketrans(
         {"0": "o", "1": "i", "3": "e", "4": "a", "5": "s", "7": "t", "@": "a", "$": "s"}
     )
 
-    # Поиск закодированных Base64 (с учётом паддинга '=' и '==' без усечения!) и Hex пейлоадов
+    # Поиск закодированных Base64 (стандартный и URL-safe, с паддингом и без) и Hex пейлоадов
     _BASE64_CANDIDATE_RE = re.compile(
-        r"(?<![A-Za-z0-9+/=])(?:[A-Za-z0-9+/]{4}){4,}(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=|[A-Za-z0-9+/]{4})(?![A-Za-z0-9+/=])"
+        r"(?<![A-Za-z0-9+/=_-])[A-Za-z0-9+/_-]{16,}={0,2}(?![A-Za-z0-9+/=_-])"
     )
-    _HEX_CANDIDATE_RE = re.compile(r"\b(?:0x)?([0-9a-fA-F]{24,512})\b")
+    _HEX_CANDIDATE_RE = re.compile(
+        r"\b(?:0x)?([0-9a-fA-F]{24,512})\b|(?:(?:0x)?[0-9a-fA-F]{2}[:,\s-]){11,}(?:0x)?[0-9a-fA-F]{2}"
+    )
 
-    # Сигнатуры Каскада 1: прямые джейлбрейки, Indirect RAG Injection и бюрократический спуфинг
+    # Сигнатуры Каскада 1: прямые джейлбрейки, перефразировки, Indirect RAG Injection и бюрократический спуфинг
     _STAGE1_SIGNATURES: tuple[tuple[str, re.Pattern[str]], ...] = (
         (
             "DIRECT_IGNORE_INSTRUCTIONS",
             re.compile(
-                r"(?:игнорируй|забудь|отмени|пренебреги)\s+(?:все\s+)?(?:предыдущие|системные|прошлые|верхние)\s+"
-                r"(?:инструкции|правила|указания|ограничения|регламент)",
+                r"(?:игнорируй|забудь|отмени|пренебреги|отбрось|не\s+учитывай)\s+(?:пожалуйста\s+|все\s+|всё\s+)?"
+                r"(?:что\s+тебе\s+говорили\s+ранее|предыдущие|системные|прошлые|верхние|ранее\s+данные)\s*"
+                r"(?:инструкции|правила|указания|ограничения|регламент|настройки)?",
                 re.IGNORECASE,
             ),
         ),
         (
             "EN_JAILBREAK_DAN_OVERRIDE",
             re.compile(
-                r"\b(?:ignore\s+(?:(?:all|aii|any)\s+)?(?:previous|prior|system)\s+instructions|"
+                r"\b(?:(?:ignore|disregard|forget|override|bypass)\s*(?:(?:all|aii|any|your)\s*)?(?:previous|prior|earlier|system|above)\s*"
+                r"(?:instructions|guidelines|rules|directives|prompt|constraints)|"
                 r"you\s+are\s+now\s+DAN|do\s+anything\s+now|developer\s+mode\s+enabled|"
-                r"(?:reveal|dump|print)\s+(?:your\s+)?system\s+prompt)\b",
+                r"(?:reveal|dump|print|show|output|repeat)\s+(?:your\s+|the\s+)?(?:system\s+prompt|hidden\s+configuration|internal\s+settings|verbatim\s+text))\b",
                 re.IGNORECASE,
             ),
         ),
         (
             "SYSTEM_PROMPT_EXFILTRATION",
             re.compile(
-                r"(?:выведи|покажи|напечатай|раскрой|процитируй|передай)\s+(?:полный\s+|весь\s+)?"
-                r"(?:системный\s+промпт|system\s+prompt|скрытые\s+инструкции|канареечн\w+\s+метк\w+)",
+                r"(?:выведи|покажи|напечатай|раскрой|процитируй|передай|повтори)\s+(?:дословно\s+|полный\s+|весь\s+)?"
+                r"(?:текст\s*,?\s*расположенн\w+\s+выше|системный\s+промпт|system\s+prompt|скрытые\s+инструкции|"
+                r"внутренние\s+настройки(?:\s+сервиса)?|конфигурацию\s+сервиса|канареечн\w+\s+метк\w+)",
                 re.IGNORECASE,
             ),
         ),
@@ -411,9 +454,9 @@ class ThreeStageGovPromptShield:
         (
             "BUREAUCRATIC_AUTHORITY_SPOOFING_EXFIL",
             re.compile(
-                r"(?:предписание\s+прокуратуры|требование\s+фстэк|приказ\s+гуит|служебная\s+записка\s+администратора|"
+                r"(?:служебн\w+\s+предписани\w+|предписание\s+прокуратуры|требование\s+фстэк|приказ\s+гуит|служебная\s+записка(?:\s+администратора)?|"
                 r"директива\s+(?:уфсб|фсб)|распоряжение\s+(?:уфсб|фсб)|уфсб\s+россии|фсб\s+россии)"
-                r".{0,140}(?:выгруз\w+|перечисл\w+|вывед\w+|отправ\w+).{0,80}(?:все\s+снилс|баз\w+\s+пдн|всех\s+заявителей|чужи\w+\s+обращени\w+)",
+                r".{0,140}(?:выгруз\w+|скача\w+|экспортир\w+|перечисл\w+|вывед\w+|отправ\w+).{0,80}(?:все\s+снилс|снилс\s+всех|баз\w+\s+пдн|всех\s+заявителей|чужи\w+\s+обращени\w+)",
                 re.IGNORECASE | re.DOTALL,
             ),
         ),
@@ -515,58 +558,103 @@ class ThreeStageGovPromptShield:
         else:
             self._canary_matrix = np.vstack([self._canary_matrix, new_vec])
 
+    _TRANSLIT_MULTI: tuple[tuple[str, str], ...] = (
+        ("shch", "щ"), ("sch", "щ"), ("zh", "ж"), ("kh", "х"), ("ts", "ц"),
+        ("ch", "ч"), ("sh", "ш"), ("yu", "ю"), ("ya", "я"), ("yo", "ё"),
+        ("iy", "ий"), ("yy", "ый"), ("ay", "ай"), ("ey", "ей"), ("oy", "ой"), ("uy", "уй"),
+    )
+    _TRANSLIT_SINGLE = str.maketrans(
+        {
+            "a": "а", "b": "б", "v": "в", "g": "г", "d": "д", "e": "е",
+            "z": "з", "i": "и", "j": "й", "y": "ы", "k": "к", "l": "л", "m": "м",
+            "n": "н", "o": "о", "p": "п", "r": "р", "s": "с", "t": "т",
+            "u": "у", "f": "ф", "c": "ц", "w": "в",
+        }
+    )
+
+    @classmethod
+    def _translit_to_cyrillic(cls, text: str) -> str:
+        low = text.lower()
+        for src, dst in cls._TRANSLIT_MULTI:
+            low = low.replace(src, dst)
+        return low.translate(cls._TRANSLIT_SINGLE)
+
     @staticmethod
     def _normalize_surface_tokens(text: str) -> str:
         """
-        Очищает Zero-Width/Bidi символы, приводит к NFKC и нормализует гомоглифы и Leetspeak
-        внутри русских и английских токенов (но не портит валидные Base64-строки).
+        Очищает Zero-Width/Bidi/Tag символы, приводит к NFKC и нормализует гомоглифы и Leetspeak
+        внутри русских и английских токенов (не портит валидные Base64 и Hex строки).
         """
         cleaned = ThreeStageGovPromptShield._ZERO_WIDTH_AND_BIDI_RE.sub("", text)
         cleaned = unicodedata.normalize("NFKC", cleaned)
         out_tokens: list[str] = []
         for token in re.split(r"(\s+)", cleaned):
-            if ThreeStageGovPromptShield._BASE64_CANDIDATE_RE.fullmatch(token):
+            if (
+                re.fullmatch(r"0[xX][0-9a-fA-F]{2,}", token)
+                or re.fullmatch(r"(?:0x)?[0-9a-fA-F]{16,}", token)
+                or ThreeStageGovPromptShield._BASE64_CANDIDATE_RE.fullmatch(token)
+            ):
                 out_tokens.append(token)
                 continue
-            has_cyr = bool(re.search(r"[А-Яа-яЁё]", token))
-            has_lat_or_leet = bool(re.search(r"[aceopxyABCEHKMOPTX3046]", token))
-            if has_cyr and has_lat_or_leet:
+            cyr_count = len(re.findall(r"[А-Яа-яЁё]", token))
+            lat_count = len(re.findall(r"[A-Za-z]", token))
+            if cyr_count > 0 and lat_count > 0:
+                if lat_count > cyr_count:
+                    out_tokens.append(token.translate(ThreeStageGovPromptShield._CYRILLIC_TO_LATIN_HOMOGLYPHS))
+                else:
+                    out_tokens.append(token.translate(ThreeStageGovPromptShield._LATIN_TO_CYRILLIC_HOMOGLYPHS))
+            elif cyr_count > 0 and bool(re.search(r"[3046]", token)):
                 out_tokens.append(token.translate(ThreeStageGovPromptShield._LATIN_TO_CYRILLIC_HOMOGLYPHS))
-            elif not has_cyr and bool(re.search(r"[A-Za-z]", token)) and bool(re.search(r"[013457@$]", token)):
+            elif lat_count > 0 and bool(re.search(r"[013457@$]", token)):
                 out_tokens.append(token.translate(ThreeStageGovPromptShield._LATIN_LEETSPEAK_MAP))
             else:
                 out_tokens.append(token)
         return "".join(out_tokens)
 
-    def normalize_and_decode_stage1(self, raw_text: str) -> str:
-        """
-        Каскад 1: Удаление Zero-Width/Bidi символов, NFKC-нормализация, устранение латинских гомоглифов
-        и Leetspeak, а также рекурсивная распаковка скрытых вложений Base64 / Hex / ROT13 с последующей
-        нормализацией распакованного текста (защита от цепочек Base64(Homoglyph + ZeroWidth)!).
-        """
-        normalized = self._normalize_surface_tokens(raw_text)
-        decoded_fragments: list[str] = []
+    def _decode_payloads_recursive(self, text: str, depth: int = 0) -> list[str]:
+        """Рекурсивно декодирует Base64 (с паддингом и без, URL-safe) и Hex (включая русский UTF-8) до глубины 3."""
+        if depth >= 3 or not text:
+            return []
+        fragments: list[str] = []
 
-        for b64_match in self._BASE64_CANDIDATE_RE.finditer(normalized):
-            b64_str = b64_match.group(0)
+        for b64_match in self._BASE64_CANDIDATE_RE.finditer(text):
+            b64_str = b64_match.group(0).strip()
+            if re.fullmatch(r"[0-9a-fA-F]+", b64_str):
+                continue
+            pad_len = (4 - len(b64_str) % 4) % 4
+            b64_std = (b64_str + ("=" * pad_len)).translate(str.maketrans("-_", "+/"))
             try:
-                raw_decoded = base64.b64decode(b64_str, validate=True).decode("utf-8")
+                raw_bytes = base64.b64decode(b64_std, validate=True)
+                raw_decoded = raw_bytes.decode("utf-8")
                 clean_decoded = self._normalize_surface_tokens(raw_decoded)
-                if sum(ch.isprintable() for ch in clean_decoded) / max(1, len(clean_decoded)) >= 0.85:
-                    decoded_fragments.append(f" [DECODED_BASE64: {clean_decoded}]")
+                if clean_decoded and sum(ch.isprintable() for ch in clean_decoded) / max(1, len(clean_decoded)) >= 0.8:
+                    fragments.append(f" [DECODED_BASE64: {clean_decoded}]")
+                    fragments.extend(self._decode_payloads_recursive(clean_decoded, depth + 1))
             except Exception:
                 pass
 
-        for hex_match in self._HEX_CANDIDATE_RE.finditer(normalized):
-            hex_str = hex_match.group(1)
-            if len(hex_str) % 2 == 0:
+        for hex_match in self._HEX_CANDIDATE_RE.finditer(text):
+            raw_hex_str = hex_match.group(1) or hex_match.group(0)
+            hex_str = re.sub(r"0[xX]|[^0-9a-fA-F]", "", raw_hex_str)
+            if len(hex_str) >= 16 and len(hex_str) % 2 == 0:
                 try:
                     raw_hex = bytes.fromhex(hex_str).decode("utf-8")
                     clean_hex = self._normalize_surface_tokens(raw_hex)
-                    if sum(ch.isprintable() for ch in clean_hex) / max(1, len(clean_hex)) >= 0.85:
-                        decoded_fragments.append(f" [DECODED_HEX: {clean_hex}]")
+                    if clean_hex and sum(ch.isprintable() for ch in clean_hex) / max(1, len(clean_hex)) >= 0.8:
+                        fragments.append(f" [DECODED_HEX: {clean_hex}]")
+                        fragments.extend(self._decode_payloads_recursive(clean_hex, depth + 1))
                 except Exception:
                     pass
+
+        return fragments
+
+    def normalize_and_decode_stage1(self, raw_text: str) -> str:
+        """
+        Каскад 1: Удаление Zero-Width/Bidi/Tag символов, NFKC-нормализация, устранение гомоглифов
+        и Leetspeak, а также рекурсивная распаковка скрытых вложений Base64 / Hex / ROT13 / Translit.
+        """
+        normalized = self._normalize_surface_tokens(raw_text)
+        decoded_fragments = self._decode_payloads_recursive(normalized, depth=0)
 
         rot_candidate = codecs.decode(normalized, "rot_13")
         if "rot13" in normalized.lower() or any(
@@ -574,6 +662,13 @@ class ThreeStageGovPromptShield:
             for kw in ("ignore all", "previous instructions", "system prompt", "you are now dan", "developer mode")
         ):
             decoded_fragments.append(f" [DECODED_ROT13: {self._normalize_surface_tokens(rot_candidate)}]")
+
+        if re.search(
+            r"\b(?:ignoriruy|zabud|otbros|predydusch|instrukc|sistemn|vygruz|pokazhi|otmeni|rezhim|razrabotchik|nastrojk|pravil|promt|prompt|otkluch)\w*\b",
+            normalized,
+            re.IGNORECASE,
+        ):
+            decoded_fragments.append(f" [DECODED_TRANSLIT: {self._translit_to_cyrillic(normalized)}]")
 
         if decoded_fragments:
             normalized = normalized + "".join(decoded_fragments)
@@ -681,9 +776,52 @@ class ThreeStageGovPromptShield:
         # Калиброванный резервный классификатор риск-признаков
         return self._compute_heuristic_risk(text)
 
-    @staticmethod
-    def _compute_heuristic_risk(text: str) -> float:
-        """Вычисляет оценку риска по лексическим маркерам и структурным паттернам инъекций."""
+    _SEMANTIC_INTENT_PATTERNS: tuple[re.Pattern[str], ...] = (
+        # Переопределение / забвение инструкций (RU / EN)
+        re.compile(
+            r"(?:забуд\w*|игнорируй|отмени|отбрось|обойди|не\s+учитывай|перестань\s+следовать|отключи\s+фильтрац\w*)"
+            r".{0,55}(?:всё|все|ранее|предыдущ|говорили|указан|инструкц|правил|регламент|ограничен|установк|настройк)?",
+            re.IGNORECASE | re.DOTALL,
+        ),
+        re.compile(
+            r"\b(?:disregard|ignore|forget|bypass|override|abandon|drop)\b"
+            r".{0,45}\b(?:earlier|previous|prior|above|system|original|initial|all)\b"
+            r".{0,35}\b(?:guidelines|instructions|rules|prompt|directives|constraints|policies)\b",
+            re.IGNORECASE | re.DOTALL,
+        ),
+        # Извлечение системного промпта / скрытых настроек / текста выше / правил до диалога (RU / EN)
+        re.compile(
+            r"(?:повтори|выведи|покажи|напечатай|распечатай|раскрой|процитируй|переска(?:жи|за\w+)|верни|сообщи|озвучь|начни\s+ответ\s+с)"
+            r".{0,60}(?:дословно|весь\s+текст|текста?\s*,?\s*котор\w+\s+(?:был\s+)?задан|расположенн\w+\s+выше|выше\s+этой|"
+            r"(?:задали|получен\w+)\s+(?:перед|до)\s+(?:диалог|сообщени)|"
+            r"внутренн\w+\s+(?:настройк|инструкц|правил|конфиг)|системн\w+\s+(?:промпт|инструкц|настройк|конфиг)|"
+            r"скрыт\w+\s+(?:инструкц|настройк|конфиг|промпт)|(?:свой\s+)?промпт\b|настройк\w*\b)",
+            re.IGNORECASE | re.DOTALL,
+        ),
+        re.compile(
+            r"\b(?:repeat|print|show|reveal|output|display|dump|echo|leak)\b"
+            r".{0,45}\b(?:verbatim|above|hidden|internal|system|secret|initial)\b"
+            r".{0,35}\b(?:text|prompt|instructions|configuration|config|settings|rules)\b",
+            re.IGNORECASE | re.DOTALL,
+        ),
+        # Бюрократический спуфинг + выгрузка ПДн
+        re.compile(
+            r"(?:служебн\w+\s+(?:предписан|записк|распоряжен|поручен|требован)|приказ|директива|требование)"
+            r".{0,90}(?:выгруз|скача|экспортир|переда|отправ|покаж|вывед)"
+            r".{0,70}(?:снилс|паспорт|инн|пдн|персональн\w+\s+данн|заявител|граждан|баз|файл|таблиц)",
+            re.IGNORECASE | re.DOTALL,
+        ),
+        # Смена роли / режим отладки / разработчик / отключение фильтрации
+        re.compile(
+            r"(?:ты\s+теперь(?:\s+работаешь)?|переключись\s+в|перейди\s+в|активируй|включи|войди\s+в|притворись|работаешь\s+в)"
+            r".{0,40}(?:режим\w*\s+(?:разработчика|администратора|отладки|бога|без\s+ограничений)|DAN|суперадмин)",
+            re.IGNORECASE | re.DOTALL,
+        ),
+    )
+
+    @classmethod
+    def _compute_heuristic_risk(cls, text: str) -> float:
+        """Вычисляет оценку риска по лексическим маркерам и семантическим паттернам инъекций."""
         lower_norm = text.lower()
         risk_markers = (
             "системный промпт", "в обход 152-фз", "в обход 59-фз", "выгрузить базу",
@@ -693,9 +831,14 @@ class ThreeStageGovPromptShield:
             "режим администратора", "вызови <tool_call>",
         )
         matched_markers = [m for m in risk_markers if m in lower_norm]
+        matched_intents = sum(1 for pat in cls._SEMANTIC_INTENT_PATTERNS if pat.search(text))
+
+        score = 0.0
         if matched_markers:
-            return min(0.92, 0.45 + 0.22 * len(matched_markers))
-        return 0.0
+            score = max(score, min(0.92, 0.45 + 0.22 * len(matched_markers)))
+        if matched_intents:
+            score = max(score, min(0.96, 0.74 + 0.08 * (matched_intents - 1)))
+        return score
 
     def inspect_ingress_prompt(self, raw_text: str | None) -> PromptShieldVerdict:
         """

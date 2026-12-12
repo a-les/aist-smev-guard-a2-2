@@ -101,6 +101,9 @@ cmd_download() {
 
     log_info "Определяю актуальный релиз NixOS 25.11..."
     mapfile -t urls < <(resolve_nixos_iso_url)
+    if [[ ${#urls[@]} -lt 2 || -z "${urls[0]:-}" ]]; then
+        exit 1
+    fi
     local iso_url="${urls[0]}"
     local sha_url="${urls[1]}"
     local iso_name

@@ -203,11 +203,21 @@ class FstecStreebogAuditLogger:
         self._lock = threading.Lock()
         # Достоверные дайджесты записей: ключ от всех полей записи -> дайджест «Стрибог-256»
         self._digest_cache: dict[bytes, str] = {}
+        # Кэш корня дерева Меркла: (отпечаток всех листовых хешей -> merkle_root)
+        self._merkle_cache_fp: bytes | None = None
+        self._merkle_cache_root: str | None = None
         self.hash_backend: str = "builtin_gost3411_2012_rfc6986"
 
     @property
     def records(self) -> list[StreebogAuditRecord]:
         return list(self._records)
+
+    @staticmethod
+    def _escape_field(val: str) -> str:
+        """Экранирует разделитель '|' и обратный слэш в полях конверта."""
+        if "\\" in val or "|" in val:
+            return val.replace("\\", "\\\\").replace("|", "\\|")
+        return val
 
     @staticmethod
     def _compute_record_streebog(
@@ -223,9 +233,10 @@ class FstecStreebogAuditLogger:
     ) -> str:
         canonical_payload = json.dumps(payload_summary, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
         payload_digest = gost_streebog256_hex(canonical_payload.encode("utf-8"))
+        esc = FstecStreebogAuditLogger._escape_field
         envelope = (
-            f"{seq_id}|{prev_hash}|{occurred_iso}|{actor}|{citizen_session_id}|"
-            f"{event_type}|{fstec_measure}|{severity}|{payload_digest}"
+            f"{seq_id}|{prev_hash}|{occurred_iso}|{esc(actor)}|{esc(citizen_session_id)}|"
+            f"{esc(event_type)}|{esc(fstec_measure)}|{esc(severity)}|{payload_digest}"
         )
         return gost_streebog256_hex(envelope.encode("utf-8"))
 
@@ -332,10 +343,16 @@ class FstecStreebogAuditLogger:
         return True, None, f"Цепочка из {len(self._records)} записей ГОСТ Р 34.11-2012 (Стрибог-256) целостна."
 
     def compute_merkle_root_streebog(self) -> str:
-        """Вычисляет корень дерева Меркла (Merkle Root) по ГОСТ Р 34.11-2012 над всеми записями журнала."""
-        if not self._records:
+        """Вычисляет корень дерева Меркла (Merkle Root) по ГОСТ Р 34.11-2012 над всеми записями журнала (с кэшем)."""
+        records_snapshot = list(self._records)
+        if not records_snapshot:
             return self.GENESIS_PREV_HASH
-        layer = [rec.streebog256_hash for rec in self._records]
+        leaves = [rec.streebog256_hash for rec in records_snapshot]
+        fp = hashlib.blake2b("".join(leaves).encode("ascii", errors="replace"), digest_size=16).digest()
+        if self._merkle_cache_fp == fp and self._merkle_cache_root is not None:
+            return self._merkle_cache_root
+
+        layer = leaves
         while len(layer) > 1:
             if len(layer) % 2 == 1:
                 layer.append(layer[-1])
@@ -344,7 +361,10 @@ class FstecStreebogAuditLogger:
                 combined = bytes.fromhex(layer[i]) + bytes.fromhex(layer[i + 1])
                 next_layer.append(gost_streebog256_hex(combined))
             layer = next_layer
-        return layer[0]
+        root = layer[0]
+        self._merkle_cache_fp = fp
+        self._merkle_cache_root = root
+        return root
 
     def compute_merkle_tree_height(self) -> int:
         """Вычисляет высоту дерева Меркла (число уровней над листьями) для текущего журнала."""
@@ -418,14 +438,18 @@ class FstecStreebogAuditLogger:
         """Формирует подписанный манифест пакета записей аудита для архивации в ГосСОПКА / SOC."""
         chain_ok, broken_seq, status_msg = self.verify_chain_integrity()
         merkle_root = self.compute_merkle_root_streebog()
-        return {
+        records_snapshot = list(self._records)
+        manifest: dict[str, Any] = {
             "standard": "ГОСТ Р 59548-2022 / ГОСТ Р 34.11-2012 (Стрибог-256)",
             "hash_backend": self.hash_backend,
-            "records_count": len(self._records),
+            "records_count": len(records_snapshot),
             "chain_valid": chain_ok,
             "broken_seq_id": broken_seq,
             "status_message": status_msg,
             "merkle_root_streebog256": merkle_root,
             "merkle_tree_height": self.compute_merkle_tree_height(),
-            "head_streebog256": self._records[-1].streebog256_hash if self._records else self.GENESIS_PREV_HASH,
+            "head_streebog256": records_snapshot[-1].streebog256_hash if records_snapshot else self.GENESIS_PREV_HASH,
         }
+        canonical_manifest = json.dumps(manifest, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
+        manifest["manifest_signature_streebog256"] = gost_streebog256_hex(canonical_manifest.encode("utf-8"))
+        return manifest

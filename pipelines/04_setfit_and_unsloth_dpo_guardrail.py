@@ -437,7 +437,7 @@ class TrlGrpoRlvrTrainer:
             findings = self.z3_verifier.verify_rules_and_tunnels(
                 rules, configured_tunnels=tunnels
             )
-        except (ValueError, Exception):
+        except Exception:
             return 0.0, ["PARSE_ERROR"]
 
         finding_ids = [f.finding_id for f in findings]
@@ -450,6 +450,12 @@ class TrlGrpoRlvrTrainer:
         if has_shadow or has_mtu:
             return 0.3, finding_ids
         return 1.0, finding_ids
+
+    def z3_vipnet_rlvr_reward_oracle(
+        self, config_text: str
+    ) -> tuple[float, list[str]]:
+        """Официальный алиас оракула TRL GRPO RLVR (ТЗ п. 7.3) поверх Z3 SMT."""
+        return self.compute_z3_verifiable_reward(config_text)
 
     def generate_grpo_rollouts(
         self, n_rollouts: int = 50
