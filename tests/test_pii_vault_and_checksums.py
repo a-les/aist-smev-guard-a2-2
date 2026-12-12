@@ -781,7 +781,8 @@ def test_b1_smev3_base64_docx_macro_blocked_and_non_latin1_safe() -> None:
         z.writestr("word/vbaProject.bin", b"MZ\x90\x00macro")
     b64_docx = base64.b64encode(buf.getvalue()).decode("ascii")
     assert b64_docx.startswith("UEsDB")
-    sha = hashlib.sha256(b64_docx.encode("utf-8")).hexdigest()
+    b64_multiline = "  " + b64_docx[:24] + "\n" + b64_docx[24:]
+    sha = hashlib.sha256(b64_multiline.encode("utf-8")).hexdigest()
     env = SmevAppealEnvelope(
         message_id="msg-b1-macro",
         citizen_session_id="cit-b1-001",
@@ -792,9 +793,9 @@ def test_b1_smev3_base64_docx_macro_blocked_and_non_latin1_safe() -> None:
             SmevAttachmentMeta(
                 filename="appeal.docx",
                 mime_type="application/vnd.openxmlformats-officedocument.wordprocessingml.document",
-                size_bytes=len(b64_docx),
+                size_bytes=len(b64_multiline),
                 sha256_hex=sha,
-                extracted_text=b64_docx,
+                extracted_text=b64_multiline,
             )
         ],
     )
@@ -854,19 +855,50 @@ def test_k2_pii_detector_boundary_formats_and_collisions() -> None:
     assert PiiEntityCategory.OMS_POLICY in pay_cats
     assert PiiEntityCategory.BANK_CARD_MIR in pay_cats
 
+    # 4. Расширенные формы ФИО и защита от ложных срабатываний на организациях/должностях
+    for fio_sample in (
+        "Иванова Анна",
+        "Петрова Мария",
+        "Иванов Иван",
+        "Иван Иванович",
+        "Иванову Ивану",
+        "обратилась Иванова М.",
+        "Анна Сергеевна Иванова",
+    ):
+        fio_spans = [
+            s for s in detector.detect_all_pii(fio_sample)
+            if s.category == PiiEntityCategory.PERSON_FIO
+        ]
+        assert len(fio_spans) == 1, f"Не распознано ФИО: {fio_sample}"
+        if fio_sample == "Анна Сергеевна Иванова":
+            assert fio_spans[0].raw_value == "Анна Сергеевна Иванова"
+
+    zayav_spans = [
+        s for s in detector.detect_all_pii("Заявитель Иванов С.П.")
+        if s.category == PiiEntityCategory.PERSON_FIO
+    ]
+    assert len(zayav_spans) == 1
+    assert zayav_spans[0].raw_value == "Иванов С.П."
+
+    non_fio = detector.detect_all_pii("Отдел Кадров, Товарищество Собственников, Союз Ветеранов")
+    assert not any(s.category == PiiEntityCategory.PERSON_FIO for s in non_fio)
+
 
 def test_k3_and_k4_vipnet_parser_modifiers_bom_and_whatif_tunnel() -> None:
     engine = VipnetAstAndUziEngine()
 
-    # 1. UTF-8 BOM + хвостовой модификатор `pass log` не теряются
+    # 1. UTF-8 BOM + хвостовые модификаторы `pass log`, `keep state`, `tag vipnet`, `on eth0` не теряются
     conf_mod = (
         "\ufeff[local]\n"
         "rule = num 1 proto tcp from @any to 10.55.10.1 port 22 pass log\n"
+        "rule = num 2 proto tcp from @any to 10.55.10.2 port 8000 pass keep state\n"
+        "rule = num 3 proto tcp from 10.55.10.0/24 to 10.55.10.3 port 443 pass tag vipnet on eth0\n"
     )
     rules, _ = engine.parse_vipnet_configs(conf_mod)
-    assert len(rules) == 1
+    assert len(rules) == 3
     assert rules[0].effect == "allow"
     assert rules[0].port_range == (22, 22)
+    assert rules[1].port_range == (8000, 8000)
 
     # 2. Невалидные границы num 0 и port 100-50 отклоняются с ValueError
     with pytest.raises(ValueError, match="num 0"):
@@ -888,6 +920,20 @@ def test_k3_and_k4_vipnet_parser_modifiers_bom_and_whatif_tunnel() -> None:
     assert tunnels[0].resource_cidr_or_uri == "10.222.0.0/24"
     assert "id = 1" in whatif.remediated_config_text
     assert whatif.remediated_report.final_uzi >= 0.85
+
+    # 4. Регрессия :607 — если после ремедиации в Z3 остаётся затенение (shadowing), What-If не падает
+    conf_shadowed = (
+        "[id]\n"
+        "id=0x1\n"
+        "name=peer\n"
+        "tunnel=10.222.0.0/24\n"
+        "mtu=1360\n"
+        "[forward]\n"
+        "rule = num 1 proto tcp from 10.221.0.0/24 to 10.222.0.0/24 port 443 pass\n"
+        "rule = num 2 proto tcp from 10.221.0.0/25 to 10.222.0.0/24 port 443 pass\n"
+    )
+    whatif_shadow = engine.simulate_remediation_what_if(config_or_rules=conf_shadowed)
+    assert whatif_shadow.remediated_report.final_uzi == 1.0
 
 
 

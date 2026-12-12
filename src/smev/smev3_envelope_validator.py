@@ -321,15 +321,17 @@ class Smev3EnvelopeValidator:
                 )
 
         # Инспекция контейнеров OpenXML/ZIP (DOCX, XLSX), переданных в сыром виде или Base64
-        if att.extracted_text.startswith("PK\x03\x04"):
+        stripped_text = att.extracted_text.strip()
+        if stripped_text.startswith("PK\x03\x04"):
             self._inspect_container_for_macros(
-                att.extracted_text.encode("latin1", errors="replace"),
+                stripped_text.encode("latin1", errors="replace"),
                 att.filename,
             )
-        elif att.extracted_text.startswith("UEsDB"):  # Base64 сигнатура PK\x03\x04
+        elif stripped_text.startswith("UEsDB"):  # Base64 сигнатура PK\x03\x04
             raw_zip: bytes | None = None
             try:
-                raw_zip = base64.b64decode(att.extracted_text.strip(), validate=True)
+                compact_b64 = re.sub(r"\s+", "", stripped_text)
+                raw_zip = base64.b64decode(compact_b64, validate=True)
             except (binascii.Error, ValueError):
                 raw_zip = None
             if raw_zip is not None:

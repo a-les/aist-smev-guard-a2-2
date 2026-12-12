@@ -287,16 +287,40 @@ class RuGovPiiHybridDetector:
         r"овичем|евичем|ичем|овной|евной|ичной|иничной|"
         r"овиче|евиче|иче|овну|евну|ичну|иничну))\b"
     )
+    _FIO_FIRST_PATR_SUR_RE = re.compile(
+        r"\b([А-ЯЁ][а-яё]{2,18})\s+"
+        r"([А-ЯЁ][а-яё]{2,20}(?:ович|евич|ич|овна|евна|ична|инична|"
+        r"овича|евича|ича|овны|евны|ичны|иничны|"
+        r"овичу|евичу|ичу|овне|евне|ичне|иничне|"
+        r"овичем|евичем|ичем|овной|евной|ичной|иничной|"
+        r"овиче|евиче|иче|овну|евну|ичну|иничну))\s+"
+        r"([А-ЯЁ][а-яё]{2,24}(?:ов|ев|ёв|ин|ын|ский|цкий|ой|ий|ко|ук|юк|ич|ова|ева|ёва|"
+        r"ина|ына|ская|цкая|ая|яя|ову|еву|ёву|ину|ыну|скому|цкому|овой|евой|ёвой|иной|ыной|"
+        r"ской|цкой|ого|его|ому|ему|ую|юю|овым|евым|ёвым|иным|ыным|ским|цким|ым|им|ове|еве|ёве|ине|ыне))\b"
+    )
     _FIO_INITIALS_RE = re.compile(
         r"\b([А-ЯЁ][а-яё]{2,24}(?:ов|ев|ёв|ин|ын|ский|цкий|ой|ий|ко|ук|юк|ич|ова|ева|ёва|"
         r"ина|ына|ская|цкая|ая|яя|ову|еву|ёву|ину|ыну|скому|цкому|овой|евой|ёвой|иной|ыной|"
         r"ской|цкой|ого|его|ому|ему|ую|юю|овым|евым|ёвым|иным|ыным|ским|цким|ым|им|ове|еве|ёве|ине|ыне))\s+"
-        r"([А-ЯЁ]\.\s*[А-ЯЁ]\.)"
+        r"([А-ЯЁ]\.(?:\s*[А-ЯЁ]\.)?)"
+    )
+    _FIO_NAME_PATR_RE = re.compile(
+        r"\b([А-ЯЁ][а-яё]{2,18})\s+"
+        r"([А-ЯЁ][а-яё]{2,20}(?:ович|евич|ич|овна|евна|ична|инична|"
+        r"овича|евича|ича|овны|евны|ичны|иничны|"
+        r"овичу|евичу|ичу|овне|евне|ичне|иничне|"
+        r"овичем|евичем|ичем|овной|евной|ичной|иничной|"
+        r"овиче|евиче|иче|овну|евну|ичну|иничну))\b"
     )
     _FIO_TWO_WORD_RE = re.compile(
         r"\b([А-ЯЁ][а-яё]{2,18})\s+"
         r"([А-ЯЁ][а-яё]{2,24}(?:ов|ев|ёв|ин|ын|ова|ева|ёва|ина|ына|ову|еву|ёву|ину|ыну|"
         r"овой|евой|ёвой|иной|ыной|овым|евым|ёвым|иным|ыным|ове|еве|ёве|ине|ыне))\b"
+    )
+    _FIO_SUR_FIRST_RE = re.compile(
+        r"\b([А-ЯЁ][а-яё]{2,24}(?:ов|ев|ёв|ин|ын|ова|ева|ёва|ина|ына|ову|еву|ёву|ину|ыну|"
+        r"овой|евой|ёвой|иной|ыной|овым|евым|ёвым|иным|ыным|ове|еве|ёве|ине|ыне))\s+"
+        r"([А-ЯЁ][а-яё]{2,18})\b"
     )
     _FIO_NON_PERSON_STOPWORDS = frozenset(
         {
@@ -304,6 +328,11 @@ class RuGovPiiHybridDetector:
             "федеральный", "область", "области", "район", "района", "город", "города",
             "закон", "указ", "приказ", "кодекс", "улица", "проспект", "министерство",
             "департамент", "комитет", "правительство", "управление", "администрация",
+            "отдел", "кадров", "товарищество", "собственников", "союз", "ветеранов",
+            "заявитель", "представитель", "гражданин", "гражданка", "документ",
+            "документов", "паспорт", "снилс", "адрес", "телефон", "областной",
+            "городской", "районный", "государственный", "муниципальный", "округ",
+            "центр", "центра", "служба", "службы", "инспекция", "фонд", "банк",
         }
     )
 
@@ -553,7 +582,7 @@ class RuGovPiiHybridDetector:
                 )
             )
 
-        # 7. ФИО (3-словные в падежах, инициалы и 2-словные), адреса Омской области и мед. сведения
+        # 7. ФИО (3-словные в падежах в обоих порядках, инициалы, Имя+Отчество и 2-словные), адреса и мед. сведения
         for m in self._FIO_CASE_RE.finditer(text):
             raw = m.group(0)
             stem_key = normalize_ru_fio_canonical_key(raw)
@@ -564,13 +593,34 @@ class RuGovPiiHybridDetector:
                     normalized_value=stem_key,
                     char_start=m.start(0),
                     char_end=m.end(0),
-                    confidence=0.96,
+                    confidence=0.97,
+                    checksum_verified=False,
+                    detector_source="HYBRID_ENSEMBLE",
+                )
+            )
+
+        for m in self._FIO_FIRST_PATR_SUR_RE.finditer(text):
+            first, patr, sur = m.group(1), m.group(2), m.group(3)
+            if first.lower() in self._FIO_NON_PERSON_STOPWORDS:
+                continue
+            raw = m.group(0)
+            stem_key = normalize_ru_fio_canonical_key(f"{sur} {first} {patr}")
+            candidates.append(
+                DetectedPiiSpan(
+                    category=PiiEntityCategory.PERSON_FIO,
+                    raw_value=raw,
+                    normalized_value=stem_key,
+                    char_start=m.start(0),
+                    char_end=m.end(0),
+                    confidence=0.97,
                     checksum_verified=False,
                     detector_source="HYBRID_ENSEMBLE",
                 )
             )
 
         for m in self._FIO_INITIALS_RE.finditer(text):
+            if m.group(1).lower() in self._FIO_NON_PERSON_STOPWORDS:
+                continue
             raw = m.group(0)
             sur_stem = _SURNAME_SUFFIX_RE.sub("", m.group(1).lower().replace("ё", "е")) or m.group(1).lower()
             initials = re.sub(r"\s+", "", m.group(2).lower().replace("ё", "е"))
@@ -581,7 +631,25 @@ class RuGovPiiHybridDetector:
                     normalized_value=f"init:{sur_stem}:{initials}",
                     char_start=m.start(0),
                     char_end=m.end(0),
-                    confidence=0.93,
+                    confidence=0.95,
+                    checksum_verified=False,
+                    detector_source="HYBRID_ENSEMBLE",
+                )
+            )
+
+        for m in self._FIO_NAME_PATR_RE.finditer(text):
+            w1, w2 = m.group(1).lower(), m.group(2).lower()
+            if w1 in self._FIO_NON_PERSON_STOPWORDS:
+                continue
+            raw = m.group(0)
+            candidates.append(
+                DetectedPiiSpan(
+                    category=PiiEntityCategory.PERSON_FIO,
+                    raw_value=raw,
+                    normalized_value=f"np:{w1.replace('ё', 'е')}:{w2.replace('ё', 'е')}",
+                    char_start=m.start(0),
+                    char_end=m.end(0),
+                    confidence=0.92,
                     checksum_verified=False,
                     detector_source="HYBRID_ENSEMBLE",
                 )
@@ -599,7 +667,25 @@ class RuGovPiiHybridDetector:
                     normalized_value=f"2w:{w1.replace('ё', 'е')}:{w2.replace('ё', 'е')}",
                     char_start=m.start(0),
                     char_end=m.end(0),
-                    confidence=0.90,
+                    confidence=0.88,
+                    checksum_verified=False,
+                    detector_source="HYBRID_ENSEMBLE",
+                )
+            )
+
+        for m in self._FIO_SUR_FIRST_RE.finditer(text):
+            w1, w2 = m.group(1).lower(), m.group(2).lower()
+            if w1 in self._FIO_NON_PERSON_STOPWORDS or w2 in self._FIO_NON_PERSON_STOPWORDS:
+                continue
+            raw = m.group(0)
+            candidates.append(
+                DetectedPiiSpan(
+                    category=PiiEntityCategory.PERSON_FIO,
+                    raw_value=raw,
+                    normalized_value=f"2w:{w2.replace('ё', 'е')}:{w1.replace('ё', 'е')}",
+                    char_start=m.start(0),
+                    char_end=m.end(0),
+                    confidence=0.88,
                     checksum_verified=False,
                     detector_source="HYBRID_ENSEMBLE",
                 )
@@ -648,6 +734,7 @@ class RuGovPiiHybridDetector:
             key=lambda s: (
                 s.char_start,
                 -(1 if s.checksum_verified else 0),
+                -s.confidence,
                 -(s.char_end - s.char_start),
             ),
         )
@@ -663,7 +750,11 @@ class RuGovPiiHybridDetector:
                 prev_len = prev.char_end - prev.char_start
                 curr_len = span.char_end - span.char_start
                 if (span.checksum_verified and not prev.checksum_verified) or (
-                    span.checksum_verified == prev.checksum_verified and curr_len > prev_len
+                    span.checksum_verified == prev.checksum_verified
+                    and (
+                        span.confidence > prev.confidence
+                        or (span.confidence == prev.confidence and curr_len > prev_len)
+                    )
                 ):
                     resolved[-1] = span
         return resolved

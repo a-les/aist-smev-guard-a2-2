@@ -180,7 +180,8 @@ def train_and_export_modernbert_pii_onnx_int8(
                 report_to="none",
             )
             _ = (model, tokenizer, training_args, Trainer, train_jsonl)
-            training_executed = True
+            # В текущей сборке цикл trainer.train() не вызывается без подготовленного Dataset
+            training_executed = False
         except Exception as exc:
             print(f"[RuModernBERT-NER] Тренировка пропущена (автономный режим): {exc}")
 

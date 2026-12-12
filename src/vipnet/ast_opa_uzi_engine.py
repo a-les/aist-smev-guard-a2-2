@@ -42,7 +42,7 @@ kv_directive: KEY "=" VALUE
 SECTION_NAME: /[a-zA-Z0-9_\-]+/
 PROTO.2: "tcp" | "udp" | "icmp" | "ip" | "any"
 ACTION.2: "pass" | "drop" | "deny" | "encrypt"
-RULE_MOD.2: "log" | "quick" | "state" | "alert"
+RULE_MOD: /[a-zA-Z0-9_.\-]+/
 KEY: /[a-zA-Z0-9_]+/
 VALUE: /[^#;\r\n]+/
 IP_EXPR.1: /@[a-zA-Z0-9_\-]+|\*|any|[0-9]{1,3}\.[0-9]{1,3}\.[0-9]{1,3}\.[0-9]{1,3}(?:\/[0-9]{1,2}|-[0-9]{1,3}\.[0-9]{1,3}\.[0-9]{1,3}\.[0-9]{1,3})?/
@@ -236,7 +236,7 @@ class VipnetAstAndUziEngine:
             r"^\s*rule\s*=\s*num\s+(?P<num>\d+)\s+proto\s+(?P<proto>tcp|udp|icmp|ip|any)\s+"
             r"from\s+(?P<src>\S+)\s+to\s+(?P<dst>\S+)"
             r"(?:\s+port\s+(?P<port>\d+(?:-\d+)?))?\s+(?P<action>pass|drop|deny|encrypt)"
-            r"(?:\s+(?:log|quick|state|alert))*\s*$",
+            r"(?:\s+[^\r\n#;]+)?\s*$",
             re.IGNORECASE,
         )
         kv_line_re = re.compile(r"^\s*(?P<key>[a-zA-Z0-9_]+)\s*=\s*(?P<val>.+?)\s*$")
@@ -511,30 +511,34 @@ class VipnetAstAndUziEngine:
                     for r in rules
                     if r.section == "tunnel" and r.effect == "encrypt_tunnel"
                 }
-                leak_pairs = [
-                    (r.subject_cidr_or_role, r.resource_cidr_or_uri)
-                    for r in rules
-                    if r.section == "forward"
-                    and r.effect == "allow"
-                    and r.subject_cidr_or_role not in ("@any", "0.0.0.0/0", "*", "any")
-                    and r.resource_cidr_or_uri not in ("@any", "0.0.0.0/0", "*", "any")
-                    and (r.subject_cidr_or_role, r.resource_cidr_or_uri) not in existing_tunnels
-                ]
-                sub_leak, res_leak = leak_pairs[0] if leak_pairs else ("10.221.0.0/24", "10.222.0.0/24")
-                actions_to_apply.append(
-                    RemediationAction(
-                        action_type="ADD_ENCRYPT_TUNNEL",
-                        parameters={
-                            "subject_cidr": sub_leak,
-                            "resource_cidr": res_leak,
-                            "mtu": 1360,
-                        },
-                        description=(
-                            f"Добавление ГОСТ-туннеля ViPNet ({sub_leak} -> {res_leak}) "
-                            "для устранения Z3 Split-Tunneling утечки"
-                        ),
+                leak_pairs = list(
+                    dict.fromkeys(
+                        (r.subject_cidr_or_role, r.resource_cidr_or_uri)
+                        for r in rules
+                        if r.section == "forward"
+                        and r.effect == "allow"
+                        and r.subject_cidr_or_role not in ("@any", "0.0.0.0/0", "*", "any")
+                        and r.resource_cidr_or_uri not in ("@any", "0.0.0.0/0", "*", "any")
+                        and (r.subject_cidr_or_role, r.resource_cidr_or_uri) not in existing_tunnels
                     )
                 )
+                if not leak_pairs:
+                    leak_pairs = [("10.221.0.0/24", "10.222.0.0/24")]
+                for sub_leak, res_leak in leak_pairs:
+                    actions_to_apply.append(
+                        RemediationAction(
+                            action_type="ADD_ENCRYPT_TUNNEL",
+                            parameters={
+                                "subject_cidr": sub_leak,
+                                "resource_cidr": res_leak,
+                                "mtu": 1360,
+                            },
+                            description=(
+                                f"Добавление ГОСТ-туннеля ViPNet ({sub_leak} -> {res_leak}) "
+                                "для устранения Z3 Split-Tunneling утечки"
+                            ),
+                        )
+                    )
 
         # 3. Применение действий ремедиации к правилам
         remediated_rules: list[SecurityRuleNode] = [r.model_copy(deep=True) for r in rules]
@@ -604,7 +608,7 @@ class VipnetAstAndUziEngine:
             gis_protected_pair=protected_pairs,
         )
         post_cleartext_leak = any(
-            f.finding_type == "SPLIT_TUNNELING_CLEARTEXT_LEAK" for f in z3_post_findings
+            f.finding_id.startswith("Z3-LEAK-") for f in z3_post_findings
         )
 
         remediated_report = self.evaluate_opa_and_calculate_uzi(
