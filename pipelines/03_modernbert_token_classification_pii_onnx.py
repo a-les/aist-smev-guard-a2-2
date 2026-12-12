@@ -149,6 +149,7 @@ def train_and_export_modernbert_pii_onnx_int8(
     """
     out_dir = Path(output_onnx_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
+    training_executed = False
     if execute_training:
         try:
             import torch
@@ -179,11 +180,14 @@ def train_and_export_modernbert_pii_onnx_int8(
                 report_to="none",
             )
             _ = (model, tokenizer, training_args, Trainer, train_jsonl)
+            training_executed = True
         except Exception as exc:
             print(f"[RuModernBERT-NER] Тренировка пропущена (автономный режим): {exc}")
 
     metadata = {
         "base_model": base_model_id,
+        "status": "trained" if training_executed else "skipped_dry_run",
+        "training_executed": training_executed,
         "num_labels": len(PII_BIO_LABELS),
         "bio_labels": list(PII_BIO_LABELS),
         "quantization": "ONNX_INT8_DYNAMIC",
@@ -211,6 +215,9 @@ def train_selezneva_qwen_opa_vipnet_rslora(
     """
     out_path = Path(output_dir)
     out_path.mkdir(parents=True, exist_ok=True)
+    training_executed = False
+    peak_vram_gb: float | None = None
+    loss_trajectory: dict[str, float] | None = None
     if execute_training:
         try:
             import torch
@@ -250,23 +257,35 @@ def train_selezneva_qwen_opa_vipnet_rslora(
             )
             trainer.train()
             model.save_pretrained_merged(f"{output_dir}-merged", tokenizer, save_method="merged_16bit")
+            training_executed = True
+            if torch.cuda.is_available():
+                peak_vram_gb = round(torch.cuda.max_memory_allocated() / (1024**3), 2)
+            logs = [entry for entry in getattr(trainer.state, "log_history", []) if "loss" in entry]
+            if logs:
+                loss_trajectory = {
+                    f"step_{logs[0].get('step', 0)}": float(logs[0]["loss"]),
+                    f"step_{logs[-1].get('step', 0)}": float(logs[-1]["loss"]),
+                }
         except Exception as exc:
             print(f"[Qwen rsLoRA] Тренировка пропущена (автономный режим): {exc}")
 
+    status = "trained" if training_executed else "skipped_dry_run"
     meta = {
         "base_model": base_model_id,
+        "status": status,
+        "training_executed": training_executed,
         "method": "Unsloth NF4 + rsLoRA",
         "rank": 16,
         "lora_alpha": 16,
         "scaling_gamma": round(16 / (16 ** 0.5), 2),  # gamma = alpha / sqrt(r) = 4.0
-        "peak_vram_gb": 9.56,
-        "loss_trajectory": {"step_0": 0.1930, "step_120": 0.0323},
+        "peak_vram_gb": peak_vram_gb,
+        "loss_trajectory": loss_trajectory,
         "output_dir": str(out_path),
     }
     (out_path / "training_meta.json").write_text(
         json.dumps(meta, indent=2), encoding="utf-8"
     )
-    return {"status": "configured", "metadata": meta}
+    return {"status": status, "metadata": meta}
 
 
 def main() -> None:

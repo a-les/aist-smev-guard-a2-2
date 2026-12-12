@@ -248,26 +248,33 @@ class RuGovPiiHybridDetector:
     """
 
     # Паттерны кандидатов для последующей математической фильтрации
-    _SNILS_RE = re.compile(r"(?<!\d)(\d{3}[-\s]?\d{3}[-\s]?\d{3}[-\s]?\d{2})(?!\d)")
+    _ZW = r"[\u200b-\u200d\ufeff\u00ad]*"
+    _SNILS_RE = re.compile(
+        rf"(?<!\d)(\d{_ZW}\d{_ZW}\d{_ZW}[-\s]?{_ZW}\d{_ZW}\d{_ZW}\d{_ZW}[-\s]?{_ZW}"
+        rf"\d{_ZW}\d{_ZW}\d{_ZW}[-\s]?{_ZW}\d{_ZW}\d)(?!\d)"
+    )
     _INN_OGRN_UIN_RE = re.compile(
         r"(?<!\d)(\d{10}|\d{12}|\d{13}|\d{15}|\d{20}|\d{25})(?!\d)"
+    )
+    _SPACED_INN_RE = re.compile(
+        r"(?<!\d)(\d{4}[\s-]\d{4}[\s-]\d{2}(?:[\s-]\d{2})?|\d{4}[\s-]\d{6}(?:[\s-]\d{2})?)(?!\d)"
     )
     _CARD_OR_OMS_RE = re.compile(
         r"(?<!\d)(\d{4}[-\s]?\d{4}[-\s]?\d{4}[-\s]?\d{4})(?!\d)"
     )
     _PASSPORT_CONTEXT_RE = re.compile(
         r"(?:паспорт[ауом]?|серия\s+и\s+номер|док(?:умент)?\s*№?)\s*[:№]?\s*"
-        r"(\d{2}\s?\d{2}[\s№-]*\d{6})(?!\d)",
+        r"(\d{2}[-\s]?\d{2}[\s№-]*\d{6})(?!\d)",
         re.IGNORECASE,
     )
-    _PASSPORT_BARE_RE = re.compile(r"(?<!\d)(\d{2}\s\d{2}\s\d{6})(?!\d)")
+    _PASSPORT_BARE_RE = re.compile(r"(?<!\d)(\d{2}[-\s]\d{2}[-\s]\d{6})(?!\d)")
     _CADASTRAL_RE = re.compile(r"\b(\d{2}:\d{2}:\d{6,7}:\d{1,6})\b")
     _PHONE_RU_RE = re.compile(
         r"(?<!\d)(?:\+7|8)[\s(-]*(\d{3})[\s)-]*(\d{3})[\s-]*(\d{2})[\s-]*(\d{2})(?!\d)"
     )
     _EMAIL_RE = re.compile(r"\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,10}\b")
 
-    # Морфологический шаблон русских ФИО во всех падежах
+    # Морфологический шаблон русских ФИО во всех падежах + инициалы + 2-словное ФИО
     _FIO_CASE_RE = re.compile(
         r"\b([А-ЯЁ][а-яё]{2,24}(?:ов|ев|ёв|ин|ын|ский|цкий|ой|ий|ко|ук|юк|ич|ова|ева|ёва|"
         r"ина|ына|ская|цкая|ая|яя|"
@@ -279,6 +286,25 @@ class RuGovPiiHybridDetector:
         r"овичу|евичу|ичу|овне|евне|ичне|иничне|"
         r"овичем|евичем|ичем|овной|евной|ичной|иничной|"
         r"овиче|евиче|иче|овну|евну|ичну|иничну))\b"
+    )
+    _FIO_INITIALS_RE = re.compile(
+        r"\b([А-ЯЁ][а-яё]{2,24}(?:ов|ев|ёв|ин|ын|ский|цкий|ой|ий|ко|ук|юк|ич|ова|ева|ёва|"
+        r"ина|ына|ская|цкая|ая|яя|ову|еву|ёву|ину|ыну|скому|цкому|овой|евой|ёвой|иной|ыной|"
+        r"ской|цкой|ого|его|ому|ему|ую|юю|овым|евым|ёвым|иным|ыным|ским|цким|ым|им|ове|еве|ёве|ине|ыне))\s+"
+        r"([А-ЯЁ]\.\s*[А-ЯЁ]\.)"
+    )
+    _FIO_TWO_WORD_RE = re.compile(
+        r"\b([А-ЯЁ][а-яё]{2,18})\s+"
+        r"([А-ЯЁ][а-яё]{2,24}(?:ов|ев|ёв|ин|ын|ова|ева|ёва|ина|ына|ову|еву|ёву|ину|ыну|"
+        r"овой|евой|ёвой|иной|ыной|овым|евым|ёвым|иным|ыным|ове|еве|ёве|ине|ыне))\b"
+    )
+    _FIO_NON_PERSON_STOPWORDS = frozenset(
+        {
+            "омская", "омской", "омскую", "омском", "россии", "россия", "федерации",
+            "федеральный", "область", "области", "район", "района", "город", "города",
+            "закон", "указ", "приказ", "кодекс", "улица", "проспект", "министерство",
+            "департамент", "комитет", "правительство", "управление", "администрация",
+        }
     )
 
     # Шаблон адресов г. Омска и районов Омской области
@@ -337,6 +363,15 @@ class RuGovPiiHybridDetector:
         for m in self._INN_OGRN_UIN_RE.finditer(text):
             raw = m.group(1)
             if len(raw) in (10, 12):
+                clause_prefix = re.split(r"[,;\n.]", text[max(0, m.start(1) - 48) : m.start(1)].lower())[-1]
+                passport_pos = max(
+                    clause_prefix.rfind("паспорт"),
+                    clause_prefix.rfind("серия"),
+                    clause_prefix.rfind("удостовер"),
+                )
+                inn_pos = clause_prefix.rfind("инн")
+                if len(raw) == 10 and passport_pos > inn_pos and verify_rf_passport_series_number(raw):
+                    continue
                 ok, cat = verify_inn_checksum(raw)
                 if ok and cat is not None:
                     candidates.append(
@@ -393,19 +428,51 @@ class RuGovPiiHybridDetector:
                     )
                 )
 
+        # 2.1 Пробельные/дефисные 10- и 12-значные ИНН (например, 5503 0467 30)
+        for m in self._SPACED_INN_RE.finditer(text):
+            raw = m.group(1)
+            digits = re.sub(r"\D", "", raw)
+            clause_prefix = re.split(r"[,;\n.]", text[max(0, m.start(1) - 48) : m.start(1)].lower())[-1]
+            passport_pos = max(clause_prefix.rfind("паспорт"), clause_prefix.rfind("серия"))
+            inn_pos = clause_prefix.rfind("инн")
+            if len(digits) == 10 and passport_pos > inn_pos and verify_rf_passport_series_number(digits):
+                continue
+            ok, cat = verify_inn_checksum(digits)
+            if ok and cat is not None:
+                candidates.append(
+                    DetectedPiiSpan(
+                        category=cat,
+                        raw_value=raw,
+                        normalized_value=digits,
+                        char_start=m.start(1),
+                        char_end=m.end(1),
+                        confidence=0.99,
+                        checksum_verified=True,
+                        detector_source="MATH_CHECKSUM",
+                    )
+                )
+
         # 3. Полисы ОМС единого образца (16 цифр) и банковские карты «Мир» (2200..2204) по Луну
         for m in self._CARD_OR_OMS_RE.finditer(text):
             raw = m.group(1)
             digits = re.sub(r"\D", "", raw)
             if len(digits) == 16 and verify_luhn_checksum(digits):
-                context_prefix = text[max(0, m.start(1) - 32) : m.start(1)].lower()
-                is_oms = "омс" in context_prefix or "полис" in context_prefix
-                is_card = digits.startswith(("2200", "2201", "2202", "2203", "2204", "4", "5"))
-                cat = (
-                    PiiEntityCategory.OMS_POLICY
-                    if is_oms or not is_card
-                    else PiiEntityCategory.BANK_CARD_MIR
+                context_prefix = text[max(0, m.start(1) - 48) : m.start(1)].lower()
+                clause_prefix = re.split(r"[,;\n.]", context_prefix)[-1]
+                oms_pos = max(clause_prefix.rfind("омс"), clause_prefix.rfind("полис"))
+                card_pos = max(
+                    clause_prefix.rfind("карт"),
+                    clause_prefix.rfind("мир"),
+                    clause_prefix.rfind("visa"),
+                    clause_prefix.rfind("mastercard"),
                 )
+                is_card = digits.startswith(("2200", "2201", "2202", "2203", "2204", "4", "5"))
+                if card_pos > oms_pos:
+                    cat = PiiEntityCategory.BANK_CARD_MIR
+                elif oms_pos > card_pos or not is_card:
+                    cat = PiiEntityCategory.OMS_POLICY
+                else:
+                    cat = PiiEntityCategory.BANK_CARD_MIR
                 candidates.append(
                     DetectedPiiSpan(
                         category=cat,
@@ -486,7 +553,7 @@ class RuGovPiiHybridDetector:
                 )
             )
 
-        # 7. ФИО в косвенных падежах, адреса Омской области и мед. сведения (ст. 10 152-ФЗ)
+        # 7. ФИО (3-словные в падежах, инициалы и 2-словные), адреса Омской области и мед. сведения
         for m in self._FIO_CASE_RE.finditer(text):
             raw = m.group(0)
             stem_key = normalize_ru_fio_canonical_key(raw)
@@ -498,6 +565,41 @@ class RuGovPiiHybridDetector:
                     char_start=m.start(0),
                     char_end=m.end(0),
                     confidence=0.96,
+                    checksum_verified=False,
+                    detector_source="HYBRID_ENSEMBLE",
+                )
+            )
+
+        for m in self._FIO_INITIALS_RE.finditer(text):
+            raw = m.group(0)
+            sur_stem = _SURNAME_SUFFIX_RE.sub("", m.group(1).lower().replace("ё", "е")) or m.group(1).lower()
+            initials = re.sub(r"\s+", "", m.group(2).lower().replace("ё", "е"))
+            candidates.append(
+                DetectedPiiSpan(
+                    category=PiiEntityCategory.PERSON_FIO,
+                    raw_value=raw,
+                    normalized_value=f"init:{sur_stem}:{initials}",
+                    char_start=m.start(0),
+                    char_end=m.end(0),
+                    confidence=0.93,
+                    checksum_verified=False,
+                    detector_source="HYBRID_ENSEMBLE",
+                )
+            )
+
+        for m in self._FIO_TWO_WORD_RE.finditer(text):
+            w1, w2 = m.group(1).lower(), m.group(2).lower()
+            if w1 in self._FIO_NON_PERSON_STOPWORDS or w2 in self._FIO_NON_PERSON_STOPWORDS:
+                continue
+            raw = m.group(0)
+            candidates.append(
+                DetectedPiiSpan(
+                    category=PiiEntityCategory.PERSON_FIO,
+                    raw_value=raw,
+                    normalized_value=f"2w:{w1.replace('ё', 'е')}:{w2.replace('ё', 'е')}",
+                    char_start=m.start(0),
+                    char_end=m.end(0),
+                    confidence=0.90,
                     checksum_verified=False,
                     detector_source="HYBRID_ENSEMBLE",
                 )

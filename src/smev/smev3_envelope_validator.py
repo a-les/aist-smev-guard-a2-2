@@ -2,6 +2,8 @@
 # Владелец: Селезнева Ольга Сергеевна (@wauwho, SC @tmafles) — Команда А2.2
 from __future__ import annotations
 
+import base64
+import binascii
 import io
 import ipaddress
 import re
@@ -320,14 +322,18 @@ class Smev3EnvelopeValidator:
 
         # Инспекция контейнеров OpenXML/ZIP (DOCX, XLSX), переданных в сыром виде или Base64
         if att.extracted_text.startswith("PK\x03\x04"):
-            self._inspect_container_for_macros(att.extracted_text.encode("latin1"), att.filename)
+            self._inspect_container_for_macros(
+                att.extracted_text.encode("latin1", errors="replace"),
+                att.filename,
+            )
         elif att.extracted_text.startswith("UEsDB"):  # Base64 сигнатура PK\x03\x04
+            raw_zip: bytes | None = None
             try:
-                import base64
-                raw_zip = base64.b64decode(att.extracted_text.strip())
+                raw_zip = base64.b64decode(att.extracted_text.strip(), validate=True)
+            except (binascii.Error, ValueError):
+                raw_zip = None
+            if raw_zip is not None:
                 self._inspect_container_for_macros(raw_zip, att.filename)
-            except Exception:
-                pass
 
         self._check_no_internal_ssrf_urls(att.extracted_text)
         if len(att.extracted_text) > 20000:

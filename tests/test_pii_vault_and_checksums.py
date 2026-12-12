@@ -760,5 +760,136 @@ def test_chaos_drill_1_script_and_grafana_dashboard_metrics(tmp_path) -> None:  
         assert any(metric_name in metric_expr for metric_name in METRICS_STATE)
 
 
+def test_b1_smev3_base64_docx_macro_blocked_and_non_latin1_safe() -> None:
+    import base64
+    import hashlib
+    import io
+    import zipfile
+
+    from src.models.contracts import SmevAppealEnvelope, SmevAttachmentMeta
+    from src.smev.smev3_envelope_validator import (
+        Smev3EnvelopeValidator,
+        SmevSecurityViolationError,
+    )
+
+    validator = Smev3EnvelopeValidator()
+
+    # 1. Base64-DOCX (сигнатура UEsDB) с word/vbaProject.bin обязан блокироваться
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w") as z:
+        z.writestr("word/document.xml", "<w:document/>")
+        z.writestr("word/vbaProject.bin", b"MZ\x90\x00macro")
+    b64_docx = base64.b64encode(buf.getvalue()).decode("ascii")
+    assert b64_docx.startswith("UEsDB")
+    sha = hashlib.sha256(b64_docx.encode("utf-8")).hexdigest()
+    env = SmevAppealEnvelope(
+        message_id="msg-b1-macro",
+        citizen_session_id="cit-b1-001",
+        sender_mnemonic="OMSK_PORTAL",
+        appeal_subject="Заявление",
+        appeal_body="Прошу рассмотреть вложение.",
+        attachments=[
+            SmevAttachmentMeta(
+                filename="appeal.docx",
+                mime_type="application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+                size_bytes=len(b64_docx),
+                sha256_hex=sha,
+                extracted_text=b64_docx,
+            )
+        ],
+    )
+    with pytest.raises(SmevSecurityViolationError, match="vbaProject.bin"):
+        validator.validate_envelope(env)
+
+    # 2. Сырой PK\x03\x04 с не-latin1 символом не должен вызывать UnicodeEncodeError
+    raw_non_latin1 = "PK\x03\x04тест_кириллицы"
+    sha_raw = hashlib.sha256(raw_non_latin1.encode("utf-8")).hexdigest()
+    env_raw = SmevAppealEnvelope(
+        message_id="msg-b1-raw",
+        citizen_session_id="cit-b1-001",
+        sender_mnemonic="OMSK_PORTAL",
+        appeal_subject="Заявление",
+        appeal_body="Проверка кодировки.",
+        attachments=[
+            SmevAttachmentMeta(
+                filename="note.docx",
+                mime_type="application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+                size_bytes=len(raw_non_latin1.encode("utf-8")),
+                sha256_hex=sha_raw,
+                extracted_text=raw_non_latin1,
+            )
+        ],
+    )
+    res = validator.validate_envelope(env_raw)
+    assert res.is_valid is True
+
+
+def test_k2_pii_detector_boundary_formats_and_collisions() -> None:
+    from src.models.contracts import PiiEntityCategory
+
+    detector = RuGovPiiHybridDetector()
+
+    # 1. Инициалы, 2-словное ФИО, дефисный паспорт, пробельный ИНН, zero-width СНИЛС
+    text = (
+        "Заявитель Иванов С.П., представитель Иван Иванов, "
+        "паспорт 52-18-654321, ИНН 5503 0467 30, СНИЛС 112\u200b-233-445 95."
+    )
+    spans = detector.detect_all_pii(text)
+    cats = [s.category for s in spans]
+    assert cats.count(PiiEntityCategory.PERSON_FIO) == 2
+    assert PiiEntityCategory.PASSPORT_RF in cats
+    assert PiiEntityCategory.INN_UL in cats
+    assert PiiEntityCategory.SNILS in cats
+
+    # 2. Коллизия: паспорт 5218654321 (с валидной КС ИНН ЮЛ) при слове «паспорт» -> PASSPORT_RF
+    spans_pass = detector.detect_all_pii("Предъявлен паспорт 5218654321 для сверки.")
+    assert any(s.category == PiiEntityCategory.PASSPORT_RF for s in spans_pass)
+    assert not any(s.category == PiiEntityCategory.INN_UL for s in spans_pass)
+
+    # 3. Коллизия: полис ОМС + карта Мир в одном предложении не сливаются в два OMS_POLICY
+    spans_pay = detector.detect_all_pii(
+        "полис ОМС 1234 5678 9012 3452, карта Мир 2200 7001 2345 6781"
+    )
+    pay_cats = [s.category for s in spans_pay]
+    assert PiiEntityCategory.OMS_POLICY in pay_cats
+    assert PiiEntityCategory.BANK_CARD_MIR in pay_cats
+
+
+def test_k3_and_k4_vipnet_parser_modifiers_bom_and_whatif_tunnel() -> None:
+    engine = VipnetAstAndUziEngine()
+
+    # 1. UTF-8 BOM + хвостовой модификатор `pass log` не теряются
+    conf_mod = (
+        "\ufeff[local]\n"
+        "rule = num 1 proto tcp from @any to 10.55.10.1 port 22 pass log\n"
+    )
+    rules, _ = engine.parse_vipnet_configs(conf_mod)
+    assert len(rules) == 1
+    assert rules[0].effect == "allow"
+    assert rules[0].port_range == (22, 22)
+
+    # 2. Невалидные границы num 0 и port 100-50 отклоняются с ValueError
+    with pytest.raises(ValueError, match="num 0"):
+        engine.parse_vipnet_configs("[local]\nrule = num 0 proto tcp from 10.0.0.1 to 10.0.0.2 port 22 pass\n")
+    with pytest.raises(ValueError, match="диапазон портов"):
+        engine.parse_vipnet_configs("[local]\nrule = num 1 proto tcp from 10.0.0.1 to 10.0.0.2 port 100-50 pass\n")
+
+    # 3. К4: What-If использует реальную подсеть утечки (10.222.0.0/24) и проверяет через Z3
+    conf_leak = (
+        "[forward]\n"
+        "rule = num 1 proto ip from 10.221.0.0/24 to 10.222.0.0/24 pass\n"
+    )
+    whatif = engine.simulate_remediation_what_if(
+        config_or_rules=conf_leak,
+        z3_has_cleartext_leak=True,
+    )
+    tunnels = [r for r in whatif.remediated_rules if r.section == "tunnel"]
+    assert len(tunnels) == 1
+    assert tunnels[0].resource_cidr_or_uri == "10.222.0.0/24"
+    assert "id = 1" in whatif.remediated_config_text
+    assert whatif.remediated_report.final_uzi >= 0.85
+
+
+
 
 

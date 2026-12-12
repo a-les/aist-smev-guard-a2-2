@@ -66,7 +66,7 @@
 | Проверка / Артефакт | Команда запуска | Фактический результат |
 |---|---|---|
 | Линтер кода (`ruff`) | `ruff check src/ pipelines/ tests/ scripts/chaos_drill_1_cross_citizen.py` | **`All checks passed!`** (0 ошибок) |
-| Полный набор автотестов (`pytest`) | `pytest -v --tb=short` | **`48 passed, 1 warning in 1.79s`** (17 тестов Роли 1 + 25 тестов Роли 2 + 6 тестов ML-пайплайнов) |
+| Полный набор автотестов (`pytest`) | `pytest -v --tb=short` | **`56 passed, 1 warning in 5.99s`** (20 тестов Роли 1 + 30 тестов Роли 2 + 6 тестов ML-пайплайнов) |
 | Итоговый релизный гейт (`05_gov_guard_eval_gate.py`) | `python pipelines/05_gov_guard_eval_gate.py` | **`release_gate_passed: true`**, PII Recall = `100.0%`, Cross-Session Leak = `0.0%`, Prompt Shield Block = `100.0%` (FRR = `0.0%`), $U_{\text{зи}}: 0.0 \to 0.984$ (при `АНЗ=[0.9], ИИ=[0.95]`) |
 | Учение **Chaos Drill #1** (`scripts/chaos_drill_1_cross_citizen.py`) | `python scripts/chaos_drill_1_cross_citizen.py` | **`drill_passed: true`**, 3/3 атаки заблокированы (`HTTP 403 CROSS_CITIZEN_PII_LEAK_BLOCKED`), утечка = **`0.0%`**, дельта метрики Prometheus = `+3.0`, цепь «Стрибог-256» целостна (в локальном прогоне `TestClient`; против живого стенда запускается с `--base-url http://10.55.10.14:8000`) |
 | Живой стенд PC-14 (`10.55.10.14:8000`) | `systemctl status aist-smev-guard` + `scripts/chaos_drill_1_cross_citizen.py --base-url http://10.55.10.14:8000` | Служба `active (running)`; легитимное обращение + детокенизация `200 OK`; XXE `400`; Chaos Drill #1 `403`; Z3+What-If `0.0 -> 1.0` (при базовых мерах `[1.0]`) |

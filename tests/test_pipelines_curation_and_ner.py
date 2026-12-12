@@ -158,6 +158,9 @@ def test_modernbert_and_qwen_manifest_exports(tmp_path: Path) -> None:
         output_dir=str(qwen_dir),
         execute_training=False,
     )
-    assert qwen_res["status"] == "configured"
+    assert qwen_res["status"] == "skipped_dry_run"
+    assert qwen_res["metadata"]["training_executed"] is False
+    assert qwen_res["metadata"]["peak_vram_gb"] is None
+    assert qwen_res["metadata"]["loss_trajectory"] is None
     assert qwen_res["metadata"]["scaling_gamma"] == 4.0  # 16 / sqrt(16) = 4.0
     assert (qwen_dir / "training_meta.json").exists()

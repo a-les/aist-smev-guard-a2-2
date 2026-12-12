@@ -36,12 +36,13 @@ VIPNET_EBNF_GRAMMAR = r"""
          | kv_directive
 
 section_header: "[" SECTION_NAME "]"
-rule_directive: "rule" "=" "num" INT "proto" PROTO "from" IP_EXPR "to" IP_EXPR ( "port" PORT_EXPR )? ACTION
+rule_directive: "rule" "=" "num" INT "proto" PROTO "from" IP_EXPR "to" IP_EXPR ( "port" PORT_EXPR )? ACTION RULE_MOD*
 kv_directive: KEY "=" VALUE
 
 SECTION_NAME: /[a-zA-Z0-9_\-]+/
 PROTO.2: "tcp" | "udp" | "icmp" | "ip" | "any"
 ACTION.2: "pass" | "drop" | "deny" | "encrypt"
+RULE_MOD.2: "log" | "quick" | "state" | "alert"
 KEY: /[a-zA-Z0-9_]+/
 VALUE: /[^#;\r\n]+/
 IP_EXPR.1: /@[a-zA-Z0-9_\-]+|\*|any|[0-9]{1,3}\.[0-9]{1,3}\.[0-9]{1,3}\.[0-9]{1,3}(?:\/[0-9]{1,2}|-[0-9]{1,3}\.[0-9]{1,3}\.[0-9]{1,3}\.[0-9]{1,3})?/
@@ -81,9 +82,12 @@ class VipnetAstAndUziEngine:
         Преобразует текст конфигурации iplir.conf / firewall.conf в типизированный список SecurityRuleNode
         и список сконфигурированных ГОСТ-туннелей (src_cidr, dst_cidr) через грамматику Lark EBNF.
         """
+        config_text = config_text.lstrip("\ufeff")
         try:
             tree = self._lark_parser.parse(config_text)
             return self._build_ast_from_tree(tree, config_text, file_path)
+        except ValueError:
+            raise
         except Exception:
             # Отказоустойчивый fallback на регулярные выражения при нестандартном синтаксисе
             return self._parse_regex_fallback(config_text, file_path)
@@ -150,11 +154,13 @@ class VipnetAstAndUziEngine:
             if stmt.data == "rule_directive":
                 # rule = num INT proto PROTO from IP_EXPR to IP_EXPR (port PORT_EXPR)? ACTION
                 num = int(str(stmt.children[0]))
+                if num < 1:
+                    raise ValueError(f"Некорректный номер правила ViPNet: num {num} (ожидается >= 1)")
                 proto_raw = str(stmt.children[1]).lower()
                 src_raw = str(stmt.children[2])
                 dst_raw = str(stmt.children[3])
 
-                if len(stmt.children) == 6:
+                if len(stmt.children) >= 6 and getattr(stmt.children[4], "type", None) == "PORT_EXPR":
                     port_raw = str(stmt.children[4])
                     action_raw = str(stmt.children[5]).lower()
                 else:
@@ -164,9 +170,16 @@ class VipnetAstAndUziEngine:
                 if port_raw:
                     if "-" in port_raw:
                         p_low, p_high = port_raw.split("-", 1)
-                        port_range = (int(p_low), int(p_high))
+                        low_i, high_i = int(p_low), int(p_high)
+                        if not (0 <= low_i <= high_i <= 65535):
+                            raise ValueError(
+                                f"Некорректный диапазон портов ViPNet: '{port_raw}' (ожидается 0 <= low <= high <= 65535)"
+                            )
+                        port_range = (low_i, high_i)
                     else:
                         p_val = int(port_raw)
+                        if not (0 <= p_val <= 65535):
+                            raise ValueError(f"Некорректный порт ViPNet: '{port_raw}'")
                         port_range = (p_val, p_val)
                 else:
                     port_range = (0, 65535)
@@ -222,7 +235,8 @@ class VipnetAstAndUziEngine:
         firewall_rule_re = re.compile(
             r"^\s*rule\s*=\s*num\s+(?P<num>\d+)\s+proto\s+(?P<proto>tcp|udp|icmp|ip|any)\s+"
             r"from\s+(?P<src>\S+)\s+to\s+(?P<dst>\S+)"
-            r"(?:\s+port\s+(?P<port>\d+(?:-\d+)?))?\s+(?P<action>pass|drop|deny|encrypt)\s*$",
+            r"(?:\s+port\s+(?P<port>\d+(?:-\d+)?))?\s+(?P<action>pass|drop|deny|encrypt)"
+            r"(?:\s+(?:log|quick|state|alert))*\s*$",
             re.IGNORECASE,
         )
         kv_line_re = re.compile(r"^\s*(?P<key>[a-zA-Z0-9_]+)\s*=\s*(?P<val>.+?)\s*$")
@@ -492,15 +506,33 @@ class VipnetAstAndUziEngine:
                     )
 
             if z3_has_cleartext_leak:
+                existing_tunnels = {
+                    (r.subject_cidr_or_role, r.resource_cidr_or_uri)
+                    for r in rules
+                    if r.section == "tunnel" and r.effect == "encrypt_tunnel"
+                }
+                leak_pairs = [
+                    (r.subject_cidr_or_role, r.resource_cidr_or_uri)
+                    for r in rules
+                    if r.section == "forward"
+                    and r.effect == "allow"
+                    and r.subject_cidr_or_role not in ("@any", "0.0.0.0/0", "*", "any")
+                    and r.resource_cidr_or_uri not in ("@any", "0.0.0.0/0", "*", "any")
+                    and (r.subject_cidr_or_role, r.resource_cidr_or_uri) not in existing_tunnels
+                ]
+                sub_leak, res_leak = leak_pairs[0] if leak_pairs else ("10.221.0.0/24", "10.222.0.0/24")
                 actions_to_apply.append(
                     RemediationAction(
                         action_type="ADD_ENCRYPT_TUNNEL",
                         parameters={
-                            "subject_cidr": "10.221.0.0/24",
-                            "resource_cidr": "10.221.1.0/24",
+                            "subject_cidr": sub_leak,
+                            "resource_cidr": res_leak,
                             "mtu": 1360,
                         },
-                        description="Добавление ГОСТ-туннеля ViPNet для устранения Z3 Split-Tunneling утечки",
+                        description=(
+                            f"Добавление ГОСТ-туннеля ViPNet ({sub_leak} -> {res_leak}) "
+                            "для устранения Z3 Split-Tunneling утечки"
+                        ),
                     )
                 )
 
@@ -555,10 +587,30 @@ class VipnetAstAndUziEngine:
             else:
                 remediated_measures[grp] = [1.0 for _ in remediated_measures[grp]]
 
+        from src.vipnet.z3_smt_tunnel_verifier import Z3VipnetSmtVerifier
+
+        protected_pairs: list[tuple[str, str]] = [("10.221.0.0/24", "10.222.0.0/24")]
+        for act in actions_to_apply:
+            if act.action_type == "ADD_ENCRYPT_TUNNEL":
+                pair = (
+                    act.parameters.get("subject_cidr", "10.221.0.0/24"),
+                    act.parameters.get("resource_cidr", "10.222.0.0/24"),
+                )
+                if pair not in protected_pairs:
+                    protected_pairs.append(pair)
+
+        z3_post_findings = Z3VipnetSmtVerifier().verify_rules_and_tunnels(
+            remediated_rules,
+            gis_protected_pair=protected_pairs,
+        )
+        post_cleartext_leak = any(
+            f.finding_type == "SPLIT_TUNNELING_CLEARTEXT_LEAK" for f in z3_post_findings
+        )
+
         remediated_report = self.evaluate_opa_and_calculate_uzi(
             rules=remediated_rules,
             measures_by_group=remediated_measures,
-            z3_has_cleartext_leak=False,
+            z3_has_cleartext_leak=post_cleartext_leak,
             gis_class=gis_class,
         )
 
@@ -618,8 +670,9 @@ class VipnetAstAndUziEngine:
         tunnels = [r for r in remediated_rules if r.section == "tunnel"]
         if tunnels:
             lines.extend(["", "[id]"])
-            for t in tunnels:
+            for idx, t in enumerate(tunnels, start=1):
                 lines.extend([
+                    f"id = {idx}",
                     f"name = {t.rule_id}",
                     f"tunnel = {t.resource_cidr_or_uri}",
                     f"mtu = {t.mtu_value}",
