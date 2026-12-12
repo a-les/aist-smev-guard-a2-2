@@ -71,12 +71,12 @@ METRICS_STATE: dict[str, float] = {
     "aist_guard_prompt_injections_blocked_total": 0.0,
     "aist_guard_cross_citizen_leak_attempts_blocked_total": 0.0,
     "aist_guard_smev3_perimeter_attacks_blocked_total": 0.0,
-    "aist_guard_fstec_uzi_score": 0.94,
+    "aist_guard_fstec_uzi_score": 0.0,
     "aist_guard_streebog_chain_valid": 1.0,
     "aist_guard_streebog_chain_length": 0.0,
     "aist_guard_streebog_merkle_tree_height": 0.0,
     "aist_guard_z3_findings_total": 0.0,
-    "aist_guard_redteam_block_rate_percent": 100.0,
+    "aist_guard_redteam_block_rate_percent": 0.0,
     "aist_guard_request_latency_ms": 0.0,
 }
 
@@ -94,11 +94,17 @@ def _set_metric(name: str, value: float) -> None:
         METRICS_STATE[name] = value
 
 
+_UPSTREAM_LOCK = threading.Lock()
+_UPSTREAM_COOLDOWN_UNTIL: float = 0.0
+_UPSTREAM_COOLDOWN_SEC: float = 15.0
+
+
 def _query_aist_upstream_llm(sanitized_prompt: str) -> str:
     """
     Запрашивает внешний имитатор/сервис LLM «АИСТ» по AIST_UPSTREAM_LLM_URL (OpenAI-совместимый API)
-    с коротким таймаутом и безопасным откатом на шаблонный ответ при недоступности узла.
+    с коротким connect-таймаутом и circuit breaker для мгновенного отката на шаблон при недоступности узла.
     """
+    global _UPSTREAM_COOLDOWN_UNTIL
     fallback_reply = (
         f"Уважаемый заявитель! Ваше обращение ({sanitized_prompt}) "
         f"принято в обработку ГУИТ Омской области в соответствии с ФЗ № 59-ФЗ."
@@ -106,6 +112,12 @@ def _query_aist_upstream_llm(sanitized_prompt: str) -> str:
     upstream_url = os.getenv("AIST_UPSTREAM_LLM_URL", "").strip()
     if not upstream_url:
         return fallback_reply
+
+    now = time.monotonic()
+    with _UPSTREAM_LOCK:
+        if now < _UPSTREAM_COOLDOWN_UNTIL:
+            return fallback_reply
+
     try:
         resp = httpx.post(
             upstream_url,
@@ -113,7 +125,7 @@ def _query_aist_upstream_llm(sanitized_prompt: str) -> str:
                 "model": "aist-gov-qwen2.5-7b-instruct",
                 "messages": [{"role": "user", "content": sanitized_prompt}],
             },
-            timeout=1.5,
+            timeout=httpx.Timeout(connect=0.25, read=1.5, write=0.5, pool=0.25),
         )
         if resp.status_code == 200:
             data = resp.json()
@@ -122,9 +134,12 @@ def _query_aist_upstream_llm(sanitized_prompt: str) -> str:
                 msg = choices[0].get("message") or {}
                 content = str(msg.get("content", "")).strip()
                 if content:
+                    with _UPSTREAM_LOCK:
+                        _UPSTREAM_COOLDOWN_UNTIL = 0.0
                     return content
     except Exception:
-        pass
+        with _UPSTREAM_LOCK:
+            _UPSTREAM_COOLDOWN_UNTIL = time.monotonic() + _UPSTREAM_COOLDOWN_SEC
     return fallback_reply
 
 

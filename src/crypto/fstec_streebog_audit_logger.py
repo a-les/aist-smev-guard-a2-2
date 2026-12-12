@@ -10,8 +10,10 @@
 from __future__ import annotations
 
 import hashlib
+import hmac
 import json
 import math
+import os
 import threading
 from datetime import UTC, datetime
 from typing import Any, Literal
@@ -188,6 +190,21 @@ def gost_streebog512_hex(data: bytes) -> str:
     return _gost3411_2012(data, _IV_512).to_bytes(64, "big").hex()
 
 
+def hmac_streebog256_hex(key: bytes, data: bytes) -> str:
+    """
+    Вычисляет ключевой имитовставкой код аутентификации (HMAC-GOST R 34.11-2012-256)
+    по Р 50.1.113-2016 / RFC 2104 с размером блока B = 64 байта.
+    """
+    block_size = 64
+    if len(key) > block_size:
+        key = bytes.fromhex(gost_streebog256_hex(key))
+    key_padded = key.ljust(block_size, b"\x00")
+    ipad = bytes(b ^ 0x36 for b in key_padded)
+    opad = bytes(b ^ 0x5C for b in key_padded)
+    inner_hash = bytes.fromhex(gost_streebog256_hex(ipad + data))
+    return gost_streebog256_hex(opad + inner_hash)
+
+
 class FstecStreebogAuditLogger:
     """
     Неизменяемый криптографический журнал событий безопасности ГИС К1
@@ -196,16 +213,25 @@ class FstecStreebogAuditLogger:
 
     GENESIS_PREV_HASH: str = "0" * 64
 
-    def __init__(self) -> None:
+    def __init__(self, hmac_key: bytes | None = None) -> None:
         self._records: list[StreebogAuditRecord] = []
         # Журнал ведётся в памяти одного процесса шлюза, а его endpoints выполняются в пуле
         # потоков: нумерация и сцепление записей защищаются блокировкой.
         self._lock = threading.Lock()
         # Достоверные дайджесты записей: ключ от всех полей записи -> дайджест «Стрибог-256»
         self._digest_cache: dict[bytes, str] = {}
-        # Кэш корня дерева Меркла: (отпечаток всех листовых хешей -> merkle_root)
+        # Инкрементальный кэш узлов Меркла (left||right -> parent_hash) и корня
+        self._merkle_pair_cache: dict[bytes, str] = {}
         self._merkle_cache_fp: bytes | None = None
         self._merkle_cache_root: str | None = None
+        # Монотонная привязка длины и головы журнала для обнаружения усечения хвоста
+        self._expected_count: int = 0
+        self._expected_head_hash: str = self.GENESIS_PREV_HASH
+        self._hmac_key: bytes = (
+            hmac_key
+            if hmac_key is not None
+            else os.getenv("AIST_AUDIT_HMAC_KEY", "aist-smev-guard-fstec-audit-hmac-key-2026").encode("utf-8")
+        )
         self.hash_backend: str = "builtin_gost3411_2012_rfc6986"
 
     @property
@@ -284,6 +310,8 @@ class FstecStreebogAuditLogger:
                 streebog256_hash=digest,
             )
             self._records.append(record)
+            self._expected_count = len(self._records)
+            self._expected_head_hash = digest
         return record
 
     @staticmethod
@@ -323,12 +351,23 @@ class FstecStreebogAuditLogger:
     def verify_chain_integrity(self) -> tuple[bool, int | None, str]:
         """
         Полная проверка целостности всей цепочки записей журнала аудита по ГОСТ Р 59548-2022.
-        Если хотя бы одно поле любой записи было изменено или нарушен порядок — возвращает
-        (False, номер_скомпрометированной_записи, описание_нарушения).
+        Если хотя бы одно поле любой записи было изменено, нарушен порядок или усечён хвост —
+        возвращает (False, номер_скомпрометированной_записи, описание_нарушения).
         """
+        records_snapshot = list(self._records)
+        if len(records_snapshot) < self._expected_count:
+            return (
+                False,
+                len(records_snapshot) + 1,
+                (
+                    f"CRITICAL CWE-778: Обнаружено усечение хвоста журнала "
+                    f"(ожидалось {self._expected_count} записей, найдено {len(records_snapshot)})!"
+                ),
+            )
+
         expected_prev = self.GENESIS_PREV_HASH
         # Снимок списка: параллельные запросы могут добавлять записи во время проверки
-        for idx, rec in enumerate(list(self._records), start=1):
+        for idx, rec in enumerate(records_snapshot, start=1):
             if rec.seq_id != idx:
                 return False, idx, f"Нарушена нумерация seq_id: ожидалось {idx}, получено {rec.seq_id}"
             if rec.prev_hash != expected_prev:
@@ -340,7 +379,30 @@ class FstecStreebogAuditLogger:
                     f"CRITICAL CWE-778: Несовпадение хеша Стрибог-256 в записи #{idx} (несанкционированная модификация)!",
                 )
             expected_prev = rec.streebog256_hash
-        return True, None, f"Цепочка из {len(self._records)} записей ГОСТ Р 34.11-2012 (Стрибог-256) целостна."
+
+        if (
+            records_snapshot
+            and len(records_snapshot) == self._expected_count
+            and records_snapshot[-1].streebog256_hash != self._expected_head_hash
+        ):
+            return (
+                False,
+                len(records_snapshot),
+                "CRITICAL CWE-778: Несовпадение головного хеша журнала!",
+            )
+        return True, None, f"Цепочка из {len(records_snapshot)} записей ГОСТ Р 34.11-2012 (Стрибог-256) целостна."
+
+    def _hash_merkle_pair(self, left_hex: str, right_hex: str) -> str:
+        """Хеширует пару узлов Меркла по Стрибог-256 с инкрементальным кэшем (O(log N) на новую запись)."""
+        key = bytes.fromhex(left_hex) + bytes.fromhex(right_hex)
+        cached = self._merkle_pair_cache.get(key)
+        if cached is not None:
+            return cached
+        digest = gost_streebog256_hex(key)
+        if len(self._merkle_pair_cache) > 250_000:
+            self._merkle_pair_cache.clear()
+        self._merkle_pair_cache[key] = digest
+        return digest
 
     def compute_merkle_root_streebog(self) -> str:
         """Вычисляет корень дерева Меркла (Merkle Root) по ГОСТ Р 34.11-2012 над всеми записями журнала (с кэшем)."""
@@ -356,10 +418,7 @@ class FstecStreebogAuditLogger:
         while len(layer) > 1:
             if len(layer) % 2 == 1:
                 layer.append(layer[-1])
-            next_layer: list[str] = []
-            for i in range(0, len(layer), 2):
-                combined = bytes.fromhex(layer[i]) + bytes.fromhex(layer[i + 1])
-                next_layer.append(gost_streebog256_hex(combined))
+            next_layer = [self._hash_merkle_pair(layer[i], layer[i + 1]) for i in range(0, len(layer), 2)]
             layer = next_layer
         root = layer[0]
         self._merkle_cache_fp = fp
@@ -406,8 +465,7 @@ class FstecStreebogAuditLogger:
                     sibling_idx = i + 1 if idx == i else i
                     direction: Literal["L", "R"] = "L" if sibling_idx < idx else "R"
                     proof.append((layer[sibling_idx], direction))
-                combined = bytes.fromhex(layer[i]) + bytes.fromhex(layer[i + 1])
-                next_layer.append(gost_streebog256_hex(combined))
+                next_layer.append(self._hash_merkle_pair(layer[i], layer[i + 1]))
             idx = idx // 2
             layer = next_layer
 
@@ -434,14 +492,15 @@ class FstecStreebogAuditLogger:
             current = gost_streebog256_hex(combined)
         return current == expected_root
 
-    def export_signed_batch_manifest(self) -> dict[str, Any]:
-        """Формирует подписанный манифест пакета записей аудита для архивации в ГосСОПКА / SOC."""
+    def export_signed_batch_manifest(self, hmac_key: bytes | None = None) -> dict[str, Any]:
+        """Формирует подписанный ключевым HMAC-Стрибог-256 манифест пакета записей аудита для архивации в ГосСОПКА / SOC."""
         chain_ok, broken_seq, status_msg = self.verify_chain_integrity()
         merkle_root = self.compute_merkle_root_streebog()
         records_snapshot = list(self._records)
         manifest: dict[str, Any] = {
             "standard": "ГОСТ Р 59548-2022 / ГОСТ Р 34.11-2012 (Стрибог-256)",
             "hash_backend": self.hash_backend,
+            "signature_algorithm": "HMAC-GOST-R-34.11-2012-256",
             "records_count": len(records_snapshot),
             "chain_valid": chain_ok,
             "broken_seq_id": broken_seq,
@@ -451,5 +510,19 @@ class FstecStreebogAuditLogger:
             "head_streebog256": records_snapshot[-1].streebog256_hash if records_snapshot else self.GENESIS_PREV_HASH,
         }
         canonical_manifest = json.dumps(manifest, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
-        manifest["manifest_signature_streebog256"] = gost_streebog256_hex(canonical_manifest.encode("utf-8"))
+        active_key = hmac_key if hmac_key is not None else self._hmac_key
+        manifest["manifest_signature_streebog256"] = hmac_streebog256_hex(
+            active_key, canonical_manifest.encode("utf-8")
+        )
         return manifest
+
+    def verify_signed_batch_manifest(self, manifest: dict[str, Any], hmac_key: bytes | None = None) -> bool:
+        """Проверяет ключевую подпись HMAC-Стрибог-256 пакетного манифеста."""
+        sig = manifest.get("manifest_signature_streebog256")
+        if not isinstance(sig, str) or len(sig) != 64:
+            return False
+        payload = {k: v for k, v in manifest.items() if k != "manifest_signature_streebog256"}
+        canonical = json.dumps(payload, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
+        active_key = hmac_key if hmac_key is not None else self._hmac_key
+        expected = hmac_streebog256_hex(active_key, canonical.encode("utf-8"))
+        return hmac.compare_digest(sig, expected)

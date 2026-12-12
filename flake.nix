@@ -60,10 +60,9 @@
 
         shellHook = ''
           export VIRTUAL_ENV=".venv"
-          export AIST_GUARD_DB_DSN="postgresql://aist_guard_app:AistGuard2026_Secret!@10.221.0.24:5432/aist_smev_vault"
-          export AIST_UPSTREAM_LLM_URL="http://10.221.0.22:8000/v1"
-          export AIST_MASTER_KEY_HEX="8f4a9c2e1b7d6053a9e8f1c4b2d70395e6a1c8f3b4d29071a5c6e8f0d3b2a194"
-          export AIST_CANARY_TOKEN="[CANARY-GOV-AIST-9F8A-2026]"
+          export AIST_GUARD_DB_DSN="''${AIST_GUARD_DB_DSN:-postgresql://aist_guard_app:''${AIST_GUARD_DB_PASSWORD:-dev_local_only}@10.221.0.24:5432/aist_smev_vault}"
+          export AIST_UPSTREAM_LLM_URL="''${AIST_UPSTREAM_LLM_URL:-http://10.221.0.22:8000/v1/chat/completions}"
+          export AIST_CANARY_TOKEN="''${AIST_CANARY_TOKEN:-[CANARY-GOV-AIST-9F8A-2026]}"
           echo "[Team A2.2 nix-shell] Контур «Щит-АИСТ / СМЭВ-Guard & ViPNet Z3» (Селезнева О. С. & Панфилов А. В.) активирован."
         '';
       };

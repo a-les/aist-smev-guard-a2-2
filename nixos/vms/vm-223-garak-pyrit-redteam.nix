@@ -4,12 +4,13 @@
 {
   system.stateVersion = "25.11";
   networking.hostName = "vm-223-garak-pyrit-redteam";
+  networking.usePredictableInterfaceNames = false;
   networking.interfaces.eth0.ipv4.addresses = [{
     address = "10.221.0.23";
     prefixLength = 24;
   }];
   networking.defaultGateway = "10.221.0.1";
-  networking.nameservers = [ "1.1.1.1" ];
+  networking.nameservers = [ "10.55.10.1" "1.1.1.1" ];
 
   environment.systemPackages = with pkgs; [
     python312
@@ -31,6 +32,7 @@
 
   systemd.services.nightly-gov-redteam-audit = {
     description = "Запуск оркестратора gov_garak_pyrit_orchestrator.py";
+    unitConfig.ConditionPathExists = "/var/lib/aist-smev-guard/.venv";
     serviceConfig = {
       Type = "oneshot";
       WorkingDirectory = "/var/lib/aist-smev-guard";

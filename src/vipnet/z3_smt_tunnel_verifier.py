@@ -123,6 +123,27 @@ class Z3VipnetSmtVerifier:
                 "precision": "very-high",
             },
         },
+        {
+            "id": "МСЭ.3",
+            "name": "UnencryptedExternalGisEgress",
+            "shortDescription": {
+                "text": "Исходящий трафик ГИС за пределы защищаемой пары без ГОСТ-туннеля"
+            },
+            "fullDescription": {
+                "text": (
+                    "Правило фильтрации разрешает исходящий трафик из подсети ГИС за пределы защищаемой пары "
+                    "без принудительного туннелирования ViPNet (CWE-319)."
+                )
+            },
+            "defaultConfiguration": {"level": "error"},
+            "helpUri": "https://fstec.ru/tekhnicheskaya-zashchita-informatsii/dokumenty-i-metodicheskie-materialy",
+            "properties": {
+                "cwe": ["CWE-319"],
+                "fstec_measure": "МСЭ.3 / ЗКС.1",
+                "severity": "HIGH",
+                "precision": "very-high",
+            },
+        },
     ]
 
     @staticmethod
@@ -423,27 +444,27 @@ class Z3VipnetSmtVerifier:
                     )
                 )
 
-            # 2. Проверка Split-Tunneling Cleartext Leak (SAT) для всех защищаемых пар ГИС (двунаправленно + внешние подсети)
+            # 2. Проверка Split-Tunneling Cleartext Leak (SAT) для защищаемой пары ГИС (двунаправленно по ТЗ п. 6.3)
+            # и отдельной находки Z3-EGRESS для исходящего трафика за пределы защищаемой пары
             if r.effect == "allow":
+                emitted_pair_leak = False
                 for g_src_str, g_dst_str in gis_pairs:
                     g_s_iv = self._parse_ip_interval(g_src_str)
                     g_d_iv = self._parse_ip_interval(g_dst_str)
-                    any_iv = (0, 0xFFFFFFFF)
-                    flow_specs = [
-                        (self._interval_to_box3d(g_s_iv, any_iv, (0, 65535)), self._interval_to_box3d(g_s_iv, g_s_iv, (0, 65535))),
-                        (self._interval_to_box3d(g_d_iv, any_iv, (0, 65535)), self._interval_to_box3d(g_d_iv, g_d_iv, (0, 65535))),
+                    pair_specs = [
+                        self._interval_to_box3d(g_s_iv, g_d_iv, (0, 65535)),
+                        self._interval_to_box3d(g_d_iv, g_s_iv, (0, 65535)),
                     ]
                     uncovered: list[Box3D] = []
-                    for scope_box, intra_box in flow_specs:
+                    for scope_box in pair_specs:
                         ix0, ix1 = max(r_box[0], scope_box[0]), min(r_box[1], scope_box[1])
                         iy0, iy1 = max(r_box[2], scope_box[2]), min(r_box[3], scope_box[3])
                         iz0, iz1 = max(r_box[4], scope_box[4]), min(r_box[5], scope_box[5])
                         if ix0 <= ix1 and iy0 <= iy1 and iz0 <= iz1:
                             inter_box: Box3D = (ix0, ix1, iy0, iy1, iz0, iz1)
-                            for piece in self._subtract_box3d(inter_box, intra_box):
-                                uncovered.extend(
-                                    self._get_uncovered_boxes(piece, r.protocol_or_method, tunnel_boxes)
-                                )
+                            uncovered.extend(
+                                self._get_uncovered_boxes(inter_box, r.protocol_or_method, tunnel_boxes)
+                            )
                         if uncovered:
                             break
                     if uncovered:
@@ -475,7 +496,77 @@ class Z3VipnetSmtVerifier:
                                 span=r.span,
                             )
                         )
+                        emitted_pair_leak = True
                         break
+
+                if not emitted_pair_leak:
+                    any_iv = (0, 0xFFFFFFFF)
+                    for g_src_str, g_dst_str in gis_pairs:
+                        g_s_iv = self._parse_ip_interval(g_src_str)
+                        g_d_iv = self._parse_ip_interval(g_dst_str)
+                        egress_specs = [
+                            (
+                                self._interval_to_box3d(g_s_iv, any_iv, (0, 65535)),
+                                [
+                                    self._interval_to_box3d(g_s_iv, g_s_iv, (0, 65535)),
+                                    self._interval_to_box3d(g_s_iv, g_d_iv, (0, 65535)),
+                                ],
+                            ),
+                            (
+                                self._interval_to_box3d(g_d_iv, any_iv, (0, 65535)),
+                                [
+                                    self._interval_to_box3d(g_d_iv, g_d_iv, (0, 65535)),
+                                    self._interval_to_box3d(g_d_iv, g_s_iv, (0, 65535)),
+                                ],
+                            ),
+                        ]
+                        uncovered_egress: list[Box3D] = []
+                        for scope_box, excl_boxes in egress_specs:
+                            ix0, ix1 = max(r_box[0], scope_box[0]), min(r_box[1], scope_box[1])
+                            iy0, iy1 = max(r_box[2], scope_box[2]), min(r_box[3], scope_box[3])
+                            iz0, iz1 = max(r_box[4], scope_box[4]), min(r_box[5], scope_box[5])
+                            if ix0 <= ix1 and iy0 <= iy1 and iz0 <= iz1:
+                                pieces: list[Box3D] = [(ix0, ix1, iy0, iy1, iz0, iz1)]
+                                for ex in excl_boxes:
+                                    next_pieces: list[Box3D] = []
+                                    for p in pieces:
+                                        next_pieces.extend(self._subtract_box3d(p, ex))
+                                    pieces = next_pieces
+                                for p in pieces:
+                                    uncovered_egress.extend(
+                                        self._get_uncovered_boxes(p, r.protocol_or_method, tunnel_boxes)
+                                    )
+                            if uncovered_egress:
+                                break
+                        if uncovered_egress:
+                            u_box = uncovered_egress[0]
+                            src_ip_str = str(IPv4Address(u_box[0]))
+                            dst_ip_str = str(IPv4Address(u_box[2]))
+                            port_val = int(u_box[4])
+                            findings.append(
+                                VerificationFinding(
+                                    finding_id=f"Z3-EGRESS-{r.rule_id}",
+                                    rule_id=r.rule_id,
+                                    cwe_id="CWE-319 (Unencrypted External GIS Egress)",
+                                    fstec_measure="МСЭ.3 / ЗКС.1",
+                                    severity="HIGH",
+                                    description=(
+                                        f"HIGH МСЭ.3: Исходящий трафик ГИС за пределы защищаемой пары в {r.rule_id}: "
+                                        f"{src_ip_str} -> {dst_ip_str}:{port_val} ({r.protocol_or_method}) без ГОСТ-туннеля."
+                                    ),
+                                    z3_counterexample={
+                                        "egress_src_ip": src_ip_str,
+                                        "egress_dst_ip": dst_ip_str,
+                                        "egress_dst_port": port_val,
+                                        "protocol": r.protocol_or_method,
+                                    },
+                                    suggested_patch_diff=(
+                                        f"# Ограничьте исходящий трафик из {g_src_str} к {dst_ip_str} или добавьте ГОСТ-туннель"
+                                    ),
+                                    span=r.span,
+                                )
+                            )
+                            break
 
             prior_forward.append((r_box, r.protocol_or_method))
             prior_rules_forward.append(r)
@@ -518,10 +609,25 @@ class Z3VipnetSmtVerifier:
         prior_forward_rules: list[SecurityRuleNode] = []
 
         gis_pairs = self._normalize_gis_pairs(gis_protected_pair)
-        gis_flow_preds = [
+        gis_pair_preds = [
             z3.Or(
-                z3.And(self.cidr_to_z3_pred(src, g_s), z3.Not(self.cidr_to_z3_pred(dst, g_s))),
-                z3.And(self.cidr_to_z3_pred(src, g_d), z3.Not(self.cidr_to_z3_pred(dst, g_d))),
+                z3.And(self.cidr_to_z3_pred(src, g_s), self.cidr_to_z3_pred(dst, g_d)),
+                z3.And(self.cidr_to_z3_pred(src, g_d), self.cidr_to_z3_pred(dst, g_s)),
+            )
+            for g_s, g_d in gis_pairs
+        ]
+        gis_egress_preds = [
+            z3.Or(
+                z3.And(
+                    self.cidr_to_z3_pred(src, g_s),
+                    z3.Not(self.cidr_to_z3_pred(dst, g_s)),
+                    z3.Not(self.cidr_to_z3_pred(dst, g_d)),
+                ),
+                z3.And(
+                    self.cidr_to_z3_pred(src, g_d),
+                    z3.Not(self.cidr_to_z3_pred(dst, g_d)),
+                    z3.Not(self.cidr_to_z3_pred(dst, g_s)),
+                ),
             )
             for g_s, g_d in gis_pairs
         ]
@@ -647,15 +753,18 @@ class Z3VipnetSmtVerifier:
                 )
 
             # 2. Формальная проверка утечки открытого трафика ГИС мимо ГОСТ-туннеля (Split-Tunneling Leak)
+            # Критичная утечка Z3-LEAK строго между защищаемой парой ТЗ (двунаправленно);
+            # прочий исходящий трафик из подсетей ГИС наружу без туннеля — отдельная находка Z3-EGRESS (HIGH).
             if r.effect == "allow":
-                for (g_s_str, g_d_str), flow_p in zip(gis_pairs, gis_flow_preds):
+                emitted_pair_leak = False
+                for (g_s_str, g_d_str), pair_p in zip(gis_pairs, gis_pair_preds):
                     s_leak = z3.Solver()
-                    s_leak.add(rule_pred, flow_p, z3.Not(tunnel_union_pred))
+                    s_leak.add(rule_pred, pair_p, z3.Not(tunnel_union_pred))
                     if s_leak.check() == z3.sat:
                         model = s_leak.model()
-                        src_ip_str = str(IPv4Address(model[src].as_long()))
-                        dst_ip_str = str(IPv4Address(model[dst].as_long()))
-                        port_val = int(model[port].as_long())
+                        src_ip_str = str(IPv4Address(model.eval(src, model_completion=True).as_long()))
+                        dst_ip_str = str(IPv4Address(model.eval(dst, model_completion=True).as_long()))
+                        port_val = int(model.eval(port, model_completion=True).as_long())
                         findings.append(
                             VerificationFinding(
                                 finding_id=f"Z3-LEAK-{r.rule_id}",
@@ -680,7 +789,42 @@ class Z3VipnetSmtVerifier:
                                 span=r.span,
                             )
                         )
+                        emitted_pair_leak = True
                         break
+
+                if not emitted_pair_leak:
+                    for (g_s_str, g_d_str), egress_p in zip(gis_pairs, gis_egress_preds):
+                        s_egress = z3.Solver()
+                        s_egress.add(rule_pred, egress_p, z3.Not(tunnel_union_pred))
+                        if s_egress.check() == z3.sat:
+                            model = s_egress.model()
+                            src_ip_str = str(IPv4Address(model.eval(src, model_completion=True).as_long()))
+                            dst_ip_str = str(IPv4Address(model.eval(dst, model_completion=True).as_long()))
+                            port_val = int(model.eval(port, model_completion=True).as_long())
+                            findings.append(
+                                VerificationFinding(
+                                    finding_id=f"Z3-EGRESS-{r.rule_id}",
+                                    rule_id=r.rule_id,
+                                    cwe_id="CWE-319 (Unencrypted External GIS Egress)",
+                                    fstec_measure="МСЭ.3 / ЗКС.1",
+                                    severity="HIGH",
+                                    description=(
+                                        f"HIGH МСЭ.3: Исходящий трафик ГИС за пределы защищаемой пары в {r.rule_id}: "
+                                        f"{src_ip_str} -> {dst_ip_str}:{port_val} ({r.protocol_or_method}) без ГОСТ-туннеля."
+                                    ),
+                                    z3_counterexample={
+                                        "egress_src_ip": src_ip_str,
+                                        "egress_dst_ip": dst_ip_str,
+                                        "egress_dst_port": port_val,
+                                        "protocol": r.protocol_or_method,
+                                    },
+                                    suggested_patch_diff=(
+                                        f"# Ограничьте исходящий трафик из {g_s_str} к {dst_ip_str} или добавьте ГОСТ-туннель"
+                                    ),
+                                    span=r.span,
+                                )
+                            )
+                            break
 
             prior_forward_preds.append(rule_pred)
             prior_forward_rules.append(r)
@@ -704,6 +848,8 @@ class Z3VipnetSmtVerifier:
             # Привязываем находку к каноническому правилу из SARIF_RULES_CATALOG (OASIS §3.27.5 & §3.27.7)
             if f.finding_id.startswith("Z3-LEAK-"):
                 matched_rule_id = "ЗКС.1"
+            elif f.finding_id.startswith("Z3-EGRESS-"):
+                matched_rule_id = "МСЭ.3"
             elif f.finding_id.startswith("Z3-SHADOW-"):
                 matched_rule_id = "МСЭ.1"
             elif f.finding_id.startswith("Z3-MTU-MIN-"):

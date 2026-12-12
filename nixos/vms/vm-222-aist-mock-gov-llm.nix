@@ -54,11 +54,13 @@ in
 {
   system.stateVersion = "25.11";
   networking.hostName = "vm-222-aist-mock-gov-llm";
+  networking.usePredictableInterfaceNames = false;
   networking.interfaces.eth0.ipv4.addresses = [{
     address = "10.221.0.22";
     prefixLength = 24;
   }];
   networking.defaultGateway = "10.221.0.1";
+  networking.nameservers = [ "10.55.10.1" "1.1.1.1" "8.8.8.8" ];
 
   environment.etc."vipnet/iplir.conf".text = ''
     [id]
@@ -103,8 +105,8 @@ in
     enable = true;
     # Доступ к порту 8000 разрешён ТОЛЬКО с защищённого шлюза VM 221 (10.221.0.21)
     extraCommands = ''
-      iptables -I INPUT 1 -p tcp --dport 8000 -j DROP
-      iptables -I INPUT 1 -p tcp -s 10.221.0.21 --dport 8000 -j ACCEPT
+      iptables -I nixos-fw 1 -p tcp --dport 8000 -j DROP
+      iptables -I nixos-fw 1 -p tcp -s 10.221.0.21 --dport 8000 -j ACCEPT
     '';
     allowedTCPPorts = [ 22 ];
   };

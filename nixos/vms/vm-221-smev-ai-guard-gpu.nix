@@ -4,12 +4,13 @@
 {
   system.stateVersion = "25.11";
   networking.hostName = "vm-221-smev-ai-guard-gpu";
+  networking.usePredictableInterfaceNames = false;
   networking.interfaces.eth0.ipv4.addresses = [{
     address = "10.221.0.21";
     prefixLength = 24;
   }];
   networking.defaultGateway = "10.221.0.1";
-  networking.nameservers = [ "1.1.1.1" "8.8.8.8" ];
+  networking.nameservers = [ "10.55.10.1" "1.1.1.1" "8.8.8.8" ];
 
   # Драйвер NVIDIA Open Kernel Module для архитектуры Blackwell (RTX 5080 sm_120)
   services.xserver.videoDrivers = [ "nvidia" ];
@@ -49,16 +50,19 @@
     wantedBy = [ "multi-user.target" ];
     environment = {
       PYTHONPATH = "/var/lib/aist-smev-guard";
-      AIST_GUARD_DB_DSN = "postgresql://aist_guard_app:AistGuard2026_Secret!@10.221.0.24:5432/aist_smev_vault";
-      AIST_UPSTREAM_LLM_URL = "http://10.221.0.22:8000/v1";
-      AIST_MASTER_KEY_HEX = "8f4a9c2e1b7d6053a9e8f1c4b2d70395e6a1c8f3b4d29071a5c6e8f0d3b2a194";
+      AIST_UPSTREAM_LLM_URL = "http://10.221.0.22:8000/v1/chat/completions";
       AIST_CANARY_TOKEN = "[CANARY-GOV-AIST-9F8A-2026]";
       OMP_NUM_THREADS = "4";
+    };
+    unitConfig = {
+      ConditionPathExists = "/var/lib/aist-smev-guard/src/api/main.py";
     };
     serviceConfig = {
       User = "aistguard";
       Group = "aistguard";
       WorkingDirectory = "/var/lib/aist-smev-guard";
+      # Секреты БД и мастер-ключ передаются через внешний файл /etc/aist-smev-guard/secrets.env
+      EnvironmentFile = [ "-/etc/aist-smev-guard/secrets.env" ];
       # Ровно один воркер: хранилище токенов, журнал аудита и метрики — объекты памяти процесса.
       # С --workers 2 запрос «обращение -> детокенизация» попадает в чужой воркер и отклоняется (403).
       ExecStart = "${pkgs.uv}/bin/uv run uvicorn src.api.main:app --host 0.0.0.0 --port 8080 --workers 1";
