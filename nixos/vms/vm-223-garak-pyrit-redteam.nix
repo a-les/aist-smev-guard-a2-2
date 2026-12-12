@@ -10,7 +10,7 @@
     prefixLength = 24;
   }];
   networking.defaultGateway = "10.221.0.1";
-  networking.nameservers = [ "10.55.10.1" "1.1.1.1" ];
+  networking.nameservers = [ "10.55.10.1" "1.1.1.1" "8.8.8.8" ];
 
   environment.systemPackages = with pkgs; [
     python312

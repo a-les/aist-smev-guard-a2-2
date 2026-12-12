@@ -14,6 +14,7 @@ import hmac
 import json
 import math
 import os
+import secrets
 import threading
 from datetime import UTC, datetime
 from typing import Any, Literal
@@ -130,12 +131,40 @@ _IV_512 = 0
 _IV_256 = int.from_bytes(bytes([0x01]) * 64, "big")
 
 
+# Распакованные ссылки на строки таблицы LPS для быстрого XOR без накладных расходов цикла/zip
+(
+    _LPS_00, _LPS_01, _LPS_02, _LPS_03, _LPS_04, _LPS_05, _LPS_06, _LPS_07,
+    _LPS_08, _LPS_09, _LPS_10, _LPS_11, _LPS_12, _LPS_13, _LPS_14, _LPS_15,
+    _LPS_16, _LPS_17, _LPS_18, _LPS_19, _LPS_20, _LPS_21, _LPS_22, _LPS_23,
+    _LPS_24, _LPS_25, _LPS_26, _LPS_27, _LPS_28, _LPS_29, _LPS_30, _LPS_31,
+    _LPS_32, _LPS_33, _LPS_34, _LPS_35, _LPS_36, _LPS_37, _LPS_38, _LPS_39,
+    _LPS_40, _LPS_41, _LPS_42, _LPS_43, _LPS_44, _LPS_45, _LPS_46, _LPS_47,
+    _LPS_48, _LPS_49, _LPS_50, _LPS_51, _LPS_52, _LPS_53, _LPS_54, _LPS_55,
+    _LPS_56, _LPS_57, _LPS_58, _LPS_59, _LPS_60, _LPS_61, _LPS_62, _LPS_63,
+) = _GOST_LPS_TABLE
+
+
 def _lps(a: int) -> int:
     """LPS(a) = L(P(S(a))) над 512-битным вектором."""
-    result = 0
-    for table, byte in zip(_GOST_LPS_TABLE, a.to_bytes(64, "little"), strict=True):
-        result ^= table[byte]
-    return result
+    b = a.to_bytes(64, "little")
+    return (
+        _LPS_00[b[0]] ^ _LPS_01[b[1]] ^ _LPS_02[b[2]] ^ _LPS_03[b[3]]
+        ^ _LPS_04[b[4]] ^ _LPS_05[b[5]] ^ _LPS_06[b[6]] ^ _LPS_07[b[7]]
+        ^ _LPS_08[b[8]] ^ _LPS_09[b[9]] ^ _LPS_10[b[10]] ^ _LPS_11[b[11]]
+        ^ _LPS_12[b[12]] ^ _LPS_13[b[13]] ^ _LPS_14[b[14]] ^ _LPS_15[b[15]]
+        ^ _LPS_16[b[16]] ^ _LPS_17[b[17]] ^ _LPS_18[b[18]] ^ _LPS_19[b[19]]
+        ^ _LPS_20[b[20]] ^ _LPS_21[b[21]] ^ _LPS_22[b[22]] ^ _LPS_23[b[23]]
+        ^ _LPS_24[b[24]] ^ _LPS_25[b[25]] ^ _LPS_26[b[26]] ^ _LPS_27[b[27]]
+        ^ _LPS_28[b[28]] ^ _LPS_29[b[29]] ^ _LPS_30[b[30]] ^ _LPS_31[b[31]]
+        ^ _LPS_32[b[32]] ^ _LPS_33[b[33]] ^ _LPS_34[b[34]] ^ _LPS_35[b[35]]
+        ^ _LPS_36[b[36]] ^ _LPS_37[b[37]] ^ _LPS_38[b[38]] ^ _LPS_39[b[39]]
+        ^ _LPS_40[b[40]] ^ _LPS_41[b[41]] ^ _LPS_42[b[42]] ^ _LPS_43[b[43]]
+        ^ _LPS_44[b[44]] ^ _LPS_45[b[45]] ^ _LPS_46[b[46]] ^ _LPS_47[b[47]]
+        ^ _LPS_48[b[48]] ^ _LPS_49[b[49]] ^ _LPS_50[b[50]] ^ _LPS_51[b[51]]
+        ^ _LPS_52[b[52]] ^ _LPS_53[b[53]] ^ _LPS_54[b[54]] ^ _LPS_55[b[55]]
+        ^ _LPS_56[b[56]] ^ _LPS_57[b[57]] ^ _LPS_58[b[58]] ^ _LPS_59[b[59]]
+        ^ _LPS_60[b[60]] ^ _LPS_61[b[61]] ^ _LPS_62[b[62]] ^ _LPS_63[b[63]]
+    )
 
 
 def _compress(h: int, n: int, m: int) -> int:
@@ -222,16 +251,19 @@ class FstecStreebogAuditLogger:
         self._digest_cache: dict[bytes, str] = {}
         # Инкрементальный кэш узлов Меркла (left||right -> parent_hash) и корня
         self._merkle_pair_cache: dict[bytes, str] = {}
+        self._merkle_frontier: list[str | None] = []
         self._merkle_cache_fp: bytes | None = None
         self._merkle_cache_root: str | None = None
         # Монотонная привязка длины и головы журнала для обнаружения усечения хвоста
         self._expected_count: int = 0
         self._expected_head_hash: str = self.GENESIS_PREV_HASH
-        self._hmac_key: bytes = (
-            hmac_key
-            if hmac_key is not None
-            else os.getenv("AIST_AUDIT_HMAC_KEY", "aist-smev-guard-fstec-audit-hmac-key-2026").encode("utf-8")
-        )
+        env_hmac = os.getenv("AIST_AUDIT_HMAC_KEY", "").strip()
+        if hmac_key is not None:
+            self._hmac_key: bytes = hmac_key
+        elif env_hmac:
+            self._hmac_key = env_hmac.encode("utf-8")
+        else:
+            self._hmac_key = secrets.token_bytes(32)
         self.hash_backend: str = "builtin_gost3411_2012_rfc6986"
 
     @property
@@ -312,6 +344,20 @@ class FstecStreebogAuditLogger:
             self._records.append(record)
             self._expected_count = len(self._records)
             self._expected_head_hash = digest
+            # Инкрементальное заполнение кэша пар дерева Меркла (амортизированно O(1) хешей на запись)
+            node = digest
+            level = 0
+            while True:
+                if level >= len(self._merkle_frontier):
+                    self._merkle_frontier.append(node)
+                    break
+                left = self._merkle_frontier[level]
+                if left is None:
+                    self._merkle_frontier[level] = node
+                    break
+                self._merkle_frontier[level] = None
+                node = self._hash_merkle_pair(left, node)
+                level += 1
         return record
 
     @staticmethod

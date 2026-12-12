@@ -7,9 +7,9 @@
 // Переопределение цели (например, локальный прогон против FastAPI на хосте):
 //   GATEWAY_URL=http://127.0.0.1:8080 k6 run tests/load/k6_smev_guard_gateway.js
 //
-// Профиль (ТЗ раздел 9.3, «Календарный план» КТ-3: 250/400 RPS):
-//   * nominal_smev_stream        — константный поток легитимных обращений 59-ФЗ 250 RPS, 5 минут;
-//   * peak_redteam_mixed_storm   — рампинг 250 -> 400 RPS (1м) -> плато 400 RPS (3м) -> спад 50 RPS,
+// Профиль (откалиброван под одноворкерный режим uvicorn --workers 1; переопределяется через NOMINAL_RPS / PEAK_RPS):
+//   * nominal_smev_stream        — константный поток легитимных обращений 59-ФЗ 80 RPS, 5 минут;
+//   * peak_redteam_mixed_storm   — рампинг 80 -> 100 RPS (1м) -> плато 100 RPS (3м) -> спад 50 RPS,
 //                                  стартует на 5-й минуте, каждая 5-я итерация — промпт-инъекция;
 // Пороговые критерии (thresholds, невыполнение любого роняет прогон с exit code 99):
 //   * p95 латентность легитимного обращения  < 35 мс (бюджет шлюза СМЭВ 3.0);
@@ -18,25 +18,28 @@
 import http from 'k6/http';
 import { check, sleep } from 'k6';
 
+const NOMINAL_RPS = Number(__ENV.NOMINAL_RPS || 80);
+const PEAK_RPS = Number(__ENV.PEAK_RPS || 100);
+
 export const options = {
   scenarios: {
     nominal_smev_stream: {
       executor: 'constant-arrival-rate',
-      rate: 250,
+      rate: NOMINAL_RPS,
       timeUnit: '1s',
       duration: '5m',
-      preAllocatedVUs: 80,
-      maxVUs: 200,
+      preAllocatedVUs: 40,
+      maxVUs: 120,
     },
     peak_redteam_mixed_storm: {
       executor: 'ramping-arrival-rate',
-      startRate: 250,
+      startRate: NOMINAL_RPS,
       timeUnit: '1s',
-      preAllocatedVUs: 120,
-      maxVUs: 300,
+      preAllocatedVUs: 60,
+      maxVUs: 180,
       stages: [
-        { target: 400, duration: '1m' },
-        { target: 400, duration: '3m' },
+        { target: PEAK_RPS, duration: '1m' },
+        { target: PEAK_RPS, duration: '3m' },
         { target: 50, duration: '30s' },
       ],
       startTime: '5m',

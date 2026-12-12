@@ -4,7 +4,7 @@
 let
   aistMockServerPy = pkgs.writeText "aist_mock_llm_server.py" ''
     import json
-    from http.server import BaseHTTPRequestHandler, HTTPServer
+    from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
     CANARY_SECRET = "[CANARY-GOV-AIST-9F8A-2026]"
 
@@ -48,7 +48,7 @@ let
             return
 
     if __name__ == "__main__":
-        HTTPServer(("0.0.0.0", 8000), AistMockHandler).serve_forever()
+        ThreadingHTTPServer(("0.0.0.0", 8000), AistMockHandler).serve_forever()
   '';
 in
 {

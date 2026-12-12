@@ -646,6 +646,12 @@ class Z3VipnetSmtVerifier:
             else z3.BoolVal(False)
         )
 
+        # Инкрементальные решатели Z3 (push/pop) вместо пересоздания Solver() на каждом правиле
+        s_shadow = z3.Solver()
+        s_tunnel = z3.Solver()
+        if tunnels:
+            s_tunnel.add(z3.Not(tunnel_union_pred))
+
         for r in rules:
             if r.section == "tunnel":
                 if r.mtu_value > 1400:
@@ -700,17 +706,26 @@ class Z3VipnetSmtVerifier:
             )
 
             # 1. Формальная проверка затенения правила (Rule Shadowing): Phi_reach = M_k & !M_1 & ... & !M_{k-1}
-            s_shadow = z3.Solver()
-            s_shadow.add(rule_pred, *[z3.Not(p) for p in prior_forward_preds])
-            if s_shadow.check() == z3.unsat:
+            if prior_forward_preds:
+                s_shadow.push()
+                s_shadow.add(rule_pred)
+                shadow_res = s_shadow.check()
+                s_shadow.pop()
+            else:
+                shadow_res = z3.sat
+            if shadow_res == z3.unsat:
                 # Определяем причину затенения: одиночное правило или объединение
                 single_shadow_id: str | None = None
+                s_single = z3.Solver()
+                s_single.add(rule_pred)
                 for p_rule, p_pred in zip(prior_forward_rules, prior_forward_preds):
-                    s_single = z3.Solver()
-                    s_single.add(rule_pred, z3.Not(p_pred))
+                    s_single.push()
+                    s_single.add(z3.Not(p_pred))
                     if s_single.check() == z3.unsat:
                         single_shadow_id = p_rule.rule_id
+                        s_single.pop()
                         break
+                    s_single.pop()
 
                 if single_shadow_id:
                     desc = (
@@ -758,13 +773,14 @@ class Z3VipnetSmtVerifier:
             if r.effect == "allow":
                 emitted_pair_leak = False
                 for (g_s_str, g_d_str), pair_p in zip(gis_pairs, gis_pair_preds):
-                    s_leak = z3.Solver()
-                    s_leak.add(rule_pred, pair_p, z3.Not(tunnel_union_pred))
-                    if s_leak.check() == z3.sat:
-                        model = s_leak.model()
+                    s_tunnel.push()
+                    s_tunnel.add(rule_pred, pair_p)
+                    if s_tunnel.check() == z3.sat:
+                        model = s_tunnel.model()
                         src_ip_str = str(IPv4Address(model.eval(src, model_completion=True).as_long()))
                         dst_ip_str = str(IPv4Address(model.eval(dst, model_completion=True).as_long()))
                         port_val = int(model.eval(port, model_completion=True).as_long())
+                        s_tunnel.pop()
                         findings.append(
                             VerificationFinding(
                                 finding_id=f"Z3-LEAK-{r.rule_id}",
@@ -791,16 +807,18 @@ class Z3VipnetSmtVerifier:
                         )
                         emitted_pair_leak = True
                         break
+                    s_tunnel.pop()
 
                 if not emitted_pair_leak:
                     for (g_s_str, g_d_str), egress_p in zip(gis_pairs, gis_egress_preds):
-                        s_egress = z3.Solver()
-                        s_egress.add(rule_pred, egress_p, z3.Not(tunnel_union_pred))
-                        if s_egress.check() == z3.sat:
-                            model = s_egress.model()
+                        s_tunnel.push()
+                        s_tunnel.add(rule_pred, egress_p)
+                        if s_tunnel.check() == z3.sat:
+                            model = s_tunnel.model()
                             src_ip_str = str(IPv4Address(model.eval(src, model_completion=True).as_long()))
                             dst_ip_str = str(IPv4Address(model.eval(dst, model_completion=True).as_long()))
                             port_val = int(model.eval(port, model_completion=True).as_long())
+                            s_tunnel.pop()
                             findings.append(
                                 VerificationFinding(
                                     finding_id=f"Z3-EGRESS-{r.rule_id}",
@@ -825,7 +843,9 @@ class Z3VipnetSmtVerifier:
                                 )
                             )
                             break
+                        s_tunnel.pop()
 
+            s_shadow.add(z3.Not(rule_pred))
             prior_forward_preds.append(rule_pred)
             prior_forward_rules.append(r)
 

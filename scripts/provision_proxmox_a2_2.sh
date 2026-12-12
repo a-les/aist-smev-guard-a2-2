@@ -660,7 +660,7 @@ cmd_provision() {
             --balloon 0 \
             --net0 "virtio,bridge=${BRIDGE_NAME},firewall=1" \
             --ipconfig0 "ip=${ip_addr}/24,gw=10.221.0.1" \
-            --nameserver "10.55.10.254 1.1.1.1 8.8.8.8" \
+            --nameserver "10.55.10.1 1.1.1.1 8.8.8.8" \
             --agent enabled=1 \
             --onboot 1 \
             --ostype l26 \

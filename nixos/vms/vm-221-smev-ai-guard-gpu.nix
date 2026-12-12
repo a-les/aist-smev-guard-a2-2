@@ -43,6 +43,32 @@
   };
   users.groups.aistguard = {};
 
+  # Автоматическая инициализация /etc/aist-smev-guard/secrets.env (без зашитых в репо ключей)
+  # и развёртывание исходного кода в /var/lib/aist-smev-guard из Nix-стора при активации системы.
+  system.activationScripts.aistSmevGuardInit = {
+    deps = [ "users" "groups" ];
+    text = ''
+      install -d -m 0750 -o root -g aistguard /etc/aist-smev-guard
+      if [ ! -f /etc/aist-smev-guard/secrets.env ]; then
+        AUDIT_KEY="$(${pkgs.openssl}/bin/openssl rand -hex 32)"
+        VAULT_KEY="$(${pkgs.openssl}/bin/openssl rand -hex 32)"
+        cat > /etc/aist-smev-guard/secrets.env <<EOF
+AIST_AUDIT_HMAC_KEY=$AUDIT_KEY
+AIST_VAULT_MASTER_KEY=$VAULT_KEY
+EOF
+        chown root:aistguard /etc/aist-smev-guard/secrets.env
+        chmod 0640 /etc/aist-smev-guard/secrets.env
+      fi
+
+      install -d -m 0755 -o aistguard -g aistguard /var/lib/aist-smev-guard
+      if [ ! -f /var/lib/aist-smev-guard/src/api/main.py ]; then
+        cp -a ${../..}/. /var/lib/aist-smev-guard/
+        chmod -R u+rwX,go+rX,go-w /var/lib/aist-smev-guard
+        chown -R aistguard:aistguard /var/lib/aist-smev-guard
+      fi
+    '';
+  };
+
   systemd.services.aist-smev-guard-gateway = {
     description = "Щит-АИСТ / СМЭВ-Guard FastAPI Security Gateway (152-FZ PII + 3-Stage Prompt Shield + Z3)";
     after = [ "network-online.target" ];

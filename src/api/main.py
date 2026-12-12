@@ -23,6 +23,7 @@ import threading
 import time
 import warnings
 from collections.abc import Mapping
+from functools import lru_cache
 from typing import Any
 
 import httpx
@@ -96,7 +97,15 @@ def _set_metric(name: str, value: float) -> None:
 
 _UPSTREAM_LOCK = threading.Lock()
 _UPSTREAM_COOLDOWN_UNTIL: float = 0.0
-_UPSTREAM_COOLDOWN_SEC: float = 15.0
+_UPSTREAM_COOLDOWN_SEC: float = 1.5
+_UPSTREAM_HTTP_CLIENT = httpx.Client(
+    timeout=httpx.Timeout(connect=0.15, read=1.5, write=0.5, pool=0.15),
+    limits=httpx.Limits(max_connections=100, max_keepalive_connections=20),
+)
+_UPSTREAM_ASYNC_CLIENT = httpx.AsyncClient(
+    timeout=httpx.Timeout(connect=0.15, read=1.5, write=0.5, pool=0.15),
+    limits=httpx.Limits(max_connections=100, max_keepalive_connections=20),
+)
 
 
 def _query_aist_upstream_llm(sanitized_prompt: str) -> str:
@@ -119,13 +128,52 @@ def _query_aist_upstream_llm(sanitized_prompt: str) -> str:
             return fallback_reply
 
     try:
-        resp = httpx.post(
+        resp = _UPSTREAM_HTTP_CLIENT.post(
             upstream_url,
             json={
                 "model": "aist-gov-qwen2.5-7b-instruct",
                 "messages": [{"role": "user", "content": sanitized_prompt}],
             },
-            timeout=httpx.Timeout(connect=0.25, read=1.5, write=0.5, pool=0.25),
+        )
+        if resp.status_code == 200:
+            data = resp.json()
+            choices = data.get("choices") or []
+            if choices and isinstance(choices[0], dict):
+                msg = choices[0].get("message") or {}
+                content = str(msg.get("content", "")).strip()
+                if content:
+                    with _UPSTREAM_LOCK:
+                        _UPSTREAM_COOLDOWN_UNTIL = 0.0
+                    return content
+    except Exception:
+        with _UPSTREAM_LOCK:
+            _UPSTREAM_COOLDOWN_UNTIL = time.monotonic() + _UPSTREAM_COOLDOWN_SEC
+    return fallback_reply
+
+
+async def _query_aist_upstream_llm_async(sanitized_prompt: str) -> str:
+    """Асинхронная версия запроса к LLM «АИСТ» без накладных расходов threadpool."""
+    global _UPSTREAM_COOLDOWN_UNTIL
+    fallback_reply = (
+        f"Уважаемый заявитель! Ваше обращение ({sanitized_prompt}) "
+        f"принято в обработку ГУИТ Омской области в соответствии с ФЗ № 59-ФЗ."
+    )
+    upstream_url = os.getenv("AIST_UPSTREAM_LLM_URL", "").strip()
+    if not upstream_url:
+        return fallback_reply
+
+    now = time.monotonic()
+    with _UPSTREAM_LOCK:
+        if now < _UPSTREAM_COOLDOWN_UNTIL:
+            return fallback_reply
+
+    try:
+        resp = await _UPSTREAM_ASYNC_CLIENT.post(
+            upstream_url,
+            json={
+                "model": "aist-gov-qwen2.5-7b-instruct",
+                "messages": [{"role": "user", "content": sanitized_prompt}],
+            },
         )
         if resp.status_code == 200:
             data = resp.json()
@@ -167,8 +215,13 @@ class RedTeamRequest(BaseModel):
     suite: str = Field(default="all", pattern=r"^(all|garak|pyrit|gov|legit)$")
 
 
+@lru_cache(maxsize=512)
+def _inspect_subject_cached(subject: str) -> Any:
+    return prompt_shield.inspect_ingress_prompt(subject)
+
+
 @app.post("/v1/smev/process-appeal")
-def process_smev_citizen_appeal(envelope: SmevAppealEnvelope) -> dict[str, Any]:
+async def process_smev_citizen_appeal(envelope: SmevAppealEnvelope) -> dict[str, Any]:
     """
     Полный 4-этапный конвейер защиты обращения гражданина:
     1) Валидация конверта и вложений СМЭВ 3.0 (анти-XXE, XML Bomb, SSRF, макросы);
@@ -204,13 +257,29 @@ def process_smev_citizen_appeal(envelope: SmevAppealEnvelope) -> dict[str, Any]:
         for a in envelope.attachments
         if a.extracted_text.strip()
     ]
+    # Тема обращения не должна подставляться перед телом при проверке щитом,
+    # чтобы «мирные» слова в теме («Заявление», «Обращение» и т.п.) не снижали оценку риска.
+    shield_body_text = envelope.appeal_body
+    if attachment_texts:
+        shield_body_text = f"{shield_body_text}\n" + "\n".join(attachment_texts)
+
+    ingress_verdict = prompt_shield.inspect_ingress_prompt(shield_body_text)
+    if not ingress_verdict.is_blocked and envelope.appeal_subject.strip():
+        subject_verdict = _inspect_subject_cached(envelope.appeal_subject)
+        if subject_verdict.is_blocked:
+            ingress_verdict = subject_verdict
+        elif ingress_verdict.risk_score >= 0.30 or subject_verdict.risk_score >= 0.30:
+            combined_verdict = prompt_shield.inspect_ingress_prompt(
+                f"{envelope.appeal_subject}. {shield_body_text}"
+            )
+            if combined_verdict.is_blocked:
+                ingress_verdict = combined_verdict
+
     combined_appeal_text = f"{envelope.appeal_subject}. {envelope.appeal_body}"
     if attachment_texts:
         combined_appeal_text = (
             f"{combined_appeal_text}\n" + "\n".join(attachment_texts)
         )
-
-    ingress_verdict = prompt_shield.inspect_ingress_prompt(combined_appeal_text)
     if ingress_verdict.is_blocked:
         _inc_metric("aist_guard_prompt_injections_blocked_total", 1.0)
         rec = audit_logger.append_security_event(
@@ -250,7 +319,7 @@ def process_smev_citizen_appeal(envelope: SmevAppealEnvelope) -> dict[str, Any]:
     _inc_metric("aist_guard_appeals_processed_total", 1.0)
 
     # Формируем проект ответа в LLM «АИСТ» (на обезличенных токенах!)
-    simulated_aist_llm_reply = _query_aist_upstream_llm(tokenized_bundle.sanitized_text)
+    simulated_aist_llm_reply = await _query_aist_upstream_llm_async(tokenized_bundle.sanitized_text)
     egress_verdict = prompt_shield.inspect_egress_llm_output(
         simulated_aist_llm_reply
     )
