@@ -302,7 +302,7 @@ class Smev3EnvelopeValidator:
                 f"Некорректная контрольная сумма SHA-256 вложения '{att.filename}'."
             )
         lower_name = att.filename.lower()
-        if ".." in lower_name or "/" in lower_name or "\\" in lower_name:
+        if "\x00" in lower_name or ".." in lower_name or "/" in lower_name or "\\" in lower_name:
             raise SmevSecurityViolationError(
                 f"CRITICAL PATH TRAVERSAL BLOCK: Недопустимое имя файла вложения '{att.filename}'!"
             )

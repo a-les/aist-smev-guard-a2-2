@@ -824,6 +824,26 @@ def test_b1_smev3_base64_docx_macro_blocked_and_non_latin1_safe() -> None:
     res = validator.validate_envelope(env_raw)
     assert res.is_valid is True
 
+    # 3. Нулевой байт в имени файла вложения обязан блокироваться
+    env_null = SmevAppealEnvelope(
+        message_id="msg-b1-null",
+        citizen_session_id="cit-b1-001",
+        sender_mnemonic="OMSK_PORTAL",
+        appeal_subject="Заявление",
+        appeal_body="Проверка имени файла.",
+        attachments=[
+            SmevAttachmentMeta(
+                filename="test\x00.docx",
+                mime_type="application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+                size_bytes=5,
+                sha256_hex=hashlib.sha256(b"hello").hexdigest(),
+                extracted_text="hello",
+            )
+        ],
+    )
+    with pytest.raises(SmevSecurityViolationError, match="Недопустимое имя файла"):
+        validator.validate_envelope(env_null)
+
 
 def test_k2_pii_detector_boundary_formats_and_collisions() -> None:
     from src.models.contracts import PiiEntityCategory
@@ -887,10 +907,10 @@ def test_k2_pii_detector_boundary_formats_and_collisions() -> None:
 def test_k3_and_k4_vipnet_parser_modifiers_bom_and_whatif_tunnel() -> None:
     engine = VipnetAstAndUziEngine()
 
-    # 1. UTF-8 BOM + хвостовые модификаторы `pass log`, `keep state`, `tag vipnet`, `on eth0` не теряются
+    # 1. UTF-8 BOM + хвостовые модификаторы и верхний регистр (`TCP`/`PASS LOG`) не теряются
     conf_mod = (
         "\ufeff[local]\n"
-        "rule = num 1 proto tcp from @any to 10.55.10.1 port 22 pass log\n"
+        "rule = num 1 proto TCP from @any to 10.55.10.1 port 22 PASS LOG\n"
         "rule = num 2 proto tcp from @any to 10.55.10.2 port 8000 pass keep state\n"
         "rule = num 3 proto tcp from 10.55.10.0/24 to 10.55.10.3 port 443 pass tag vipnet on eth0\n"
     )

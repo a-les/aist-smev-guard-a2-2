@@ -36,12 +36,12 @@ VIPNET_EBNF_GRAMMAR = r"""
          | kv_directive
 
 section_header: "[" SECTION_NAME "]"
-rule_directive: "rule" "=" "num" INT "proto" PROTO "from" IP_EXPR "to" IP_EXPR ( "port" PORT_EXPR )? ACTION RULE_MOD*
+rule_directive: "rule"i "=" "num"i INT "proto"i PROTO "from"i IP_EXPR "to"i IP_EXPR ( "port"i PORT_EXPR )? ACTION RULE_MOD*
 kv_directive: KEY "=" VALUE
 
 SECTION_NAME: /[a-zA-Z0-9_\-]+/
-PROTO.2: "tcp" | "udp" | "icmp" | "ip" | "any"
-ACTION.2: "pass" | "drop" | "deny" | "encrypt"
+PROTO.2: /(?i:tcp|udp|icmp|ip|any)/
+ACTION.2: /(?i:pass|drop|deny|encrypt)/
 RULE_MOD: /[a-zA-Z0-9_.\-]+/
 KEY: /[a-zA-Z0-9_]+/
 VALUE: /[^#;\r\n]+/
