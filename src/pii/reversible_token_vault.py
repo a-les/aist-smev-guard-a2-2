@@ -309,8 +309,14 @@ class ReversiblePiiTokenVault:
         и заменяет в тексте на консистентные токены <PERSON_01>, <SNILS_01>, <INN_FL_01> и т.д.
         Гарантирует сохранение кореференции во всех падежах.
         """
+        if len(citizen_session_id) < 8 or len(citizen_session_id) > 128:
+            raise ValueError("citizen_session_id должен иметь длину от 8 до 128 символов")
+        if len(department_mandate) < 2 or len(department_mandate) > 64:
+            raise ValueError("department_mandate должен иметь длину от 2 до 64 символов")
+        # Нейтрализуем поддельные внутренние токены во входном тексте (защита от Token Smuggling)
+        safe_text = self._TOKEN_PLACEHOLDER_RE.sub(lambda m: f"‹{m.group(0)[1:-1]}›", text)
         self._backend.set_session_context(citizen_session_id)
-        spans = self._detector.detect_all_pii(text)
+        spans = self._detector.detect_all_pii(safe_text)
         enc_key, tag_key = self._derive_session_keys(citizen_session_id, department_mandate)
         aesgcm = AESGCM(enc_key)
 
@@ -380,7 +386,7 @@ class ReversiblePiiTokenVault:
             span_tokens.append((sp, placeholder))
 
         # Собираем обезличенный текст справа налево, чтобы индексы символов не сдвигались
-        chars = list(text)
+        chars = list(safe_text)
         for sp, placeholder in reversed(span_tokens):
             chars[sp.char_start : sp.char_end] = list(placeholder)
         sanitized_text = "".join(chars)

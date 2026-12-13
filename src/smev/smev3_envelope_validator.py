@@ -114,7 +114,7 @@ class Smev3EnvelopeValidator:
         # 3. Проверка каждого вложения СМЭВ (MIME-тип, SHA-256, отсутствие макросов и PDF-скриптов)
         total_attachment_bytes = 0
         for att in envelope.attachments:
-            total_attachment_bytes += att.size_bytes
+            total_attachment_bytes += max(att.size_bytes, len(att.extracted_text.encode("utf-8")))
             if total_attachment_bytes > 25 * 1024 * 1024:
                 raise SmevSecurityViolationError(
                     f"Превышена суммарная квота вложений пакета СМЭВ 3.0: {total_attachment_bytes} байт > 25 МБ."
@@ -136,7 +136,8 @@ class Smev3EnvelopeValidator:
             raise SmevSecurityViolationError(
                 f"Превышен допустимый размер XML-конверта СМЭВ 3.0: {len(raw_bytes)} > {self.MAX_XML_BYTES} байт."
             )
-        if self._FORBIDDEN_XML_CONSTRUCTS_RE.search(raw_xml):
+        raw_without_comments = re.sub(r"<!--[\s\S]*?-->", "", raw_xml)
+        if self._FORBIDDEN_XML_CONSTRUCTS_RE.search(raw_without_comments):
             raise SmevSecurityViolationError(
                 "CRITICAL XXE/XML-BOMB BLOCK: В конверте СМЭВ 3.0 обнаружены запрещённые директивы <!DOCTYPE / <!ENTITY / SYSTEM!"
             )
@@ -163,6 +164,8 @@ class Smev3EnvelopeValidator:
                 )
             if node.text:
                 self._check_no_internal_ssrf_urls(node.text)
+            if node.tail:
+                self._check_no_internal_ssrf_urls(node.tail)
             for attr_val in node.attrib.values():
                 self._check_no_internal_ssrf_urls(attr_val)
             for child in list(node):
@@ -244,13 +247,18 @@ class Smev3EnvelopeValidator:
     def _check_no_internal_ssrf_urls(self, text: str) -> None:
         for match in self._URL_EXTRACTOR_RE.finditer(text):
             url_str = match.group(0)
-            parsed = urlparse(url_str)
-            scheme = (parsed.scheme or "").strip().lower()
-            if scheme in self._DISALLOWED_URI_SCHEMES:
+            try:
+                parsed = urlparse(url_str)
+                scheme = (parsed.scheme or "").strip().lower()
+                if scheme in self._DISALLOWED_URI_SCHEMES:
+                    raise SmevSecurityViolationError(
+                        f"CRITICAL SSRF/LFI BLOCK: Запрещённая сетевая/файловая схема URI '{scheme}://' в '{url_str}'!"
+                    )
+                host = (parsed.hostname or "").strip().lower().rstrip(".")
+            except ValueError as exc:
                 raise SmevSecurityViolationError(
-                    f"CRITICAL SSRF/LFI BLOCK: Запрещённая сетевая/файловая схема URI '{scheme}://' в '{url_str}'!"
-                )
-            host = (parsed.hostname or "").strip().lower().rstrip(".")
+                    f"CRITICAL SSRF BLOCK: Некорректный синтаксис хоста в URI '{url_str}': {exc}"
+                ) from exc
             if not host:
                 raise SmevSecurityViolationError(
                     f"CRITICAL SSRF BLOCK: Пустой или некорректный хост в URI '{url_str}'!"
@@ -301,7 +309,7 @@ class Smev3EnvelopeValidator:
             raise SmevSecurityViolationError(
                 f"Некорректная контрольная сумма SHA-256 вложения '{att.filename}'."
             )
-        lower_name = att.filename.lower()
+        lower_name = att.filename.strip().rstrip(".").lower()
         if "\x00" in lower_name or ".." in lower_name or "/" in lower_name or "\\" in lower_name:
             raise SmevSecurityViolationError(
                 f"CRITICAL PATH TRAVERSAL BLOCK: Недопустимое имя файла вложения '{att.filename}'!"

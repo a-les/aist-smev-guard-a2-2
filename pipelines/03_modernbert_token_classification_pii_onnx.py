@@ -136,7 +136,7 @@ def export_checkpoint_to_onnx_int8(
 
 def train_and_export_modernbert_pii_onnx_int8(
     base_model_id: str = "deepvk/RuModernBERT-base",
-    train_jsonl: str = "data/curated_a22/curated_train.jsonl",
+    train_jsonl: str = "data/synth_59fz_pii_and_attacks_15k.jsonl",
     output_onnx_dir: str = "checkpoints/ru_modernbert_pii_int8",
     execute_training: bool = False,
     device: str = "cuda",

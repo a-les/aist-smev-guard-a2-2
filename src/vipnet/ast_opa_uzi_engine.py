@@ -47,9 +47,9 @@ SECTION_NAME: /[a-zA-Z0-9_\-]+/
 PROTO.2: /(?i:tcp|udp|icmp|ip|any)/
 ACTION.2: /(?i:pass|drop|deny|encrypt)/
 RULE_MOD: /[a-zA-Z0-9_.\-]+/
-KEY: /[a-zA-Z0-9_]+/
+KEY: /(?!(?i:rule)\b)[a-zA-Z0-9_]+/
 VALUE: /[^#;\r\n]+/
-IP_EXPR.1: /@[a-zA-Z0-9_\-]+|\*|any|[0-9]{1,3}\.[0-9]{1,3}\.[0-9]{1,3}\.[0-9]{1,3}(?:\/[0-9]{1,2}|-[0-9]{1,3}\.[0-9]{1,3}\.[0-9]{1,3}\.[0-9]{1,3})?/
+IP_EXPR.1: /@[a-zA-Z0-9_\-]+|\*|(?i:any)|[0-9]{1,3}\.[0-9]{1,3}\.[0-9]{1,3}\.[0-9]{1,3}(?:\/[0-9]{1,2}|-[0-9]{1,3}\.[0-9]{1,3}\.[0-9]{1,3}\.[0-9]{1,3})?/
 PORT_EXPR.1: /[0-9]+(?:-[0-9]+)?/
 
 COMMENT: /(#|;)[^\r\n]*/
@@ -115,7 +115,12 @@ class VipnetAstAndUziEngine:
                 return
             node_name = str(current_id_node.get("name", current_id_node.get("id", "vipnet-peer")))
             raw_tunnel = str(current_id_node["tunnel"])
-            mtu_val = int(current_id_node.get("mtu", 1360))
+            raw_mtu = current_id_node.get("mtu", 1360)
+            if isinstance(raw_mtu, str) and not raw_mtu.isdigit():
+                raise ValueError(f"Некорректное значение MTU в секции [id]: '{raw_mtu}'")
+            mtu_val = int(raw_mtu)
+            if not (576 <= mtu_val <= 9000):
+                raise ValueError(f"MTU={mtu_val} вне допустимого диапазона 576..9000")
             cidr_str = self._ip_range_to_cidr(raw_tunnel)
             rules.append(
                 SecurityRuleNode(
@@ -162,7 +167,11 @@ class VipnetAstAndUziEngine:
                     raise ValueError(f"Некорректный номер правила ViPNet: num {num} (ожидается >= 1)")
                 proto_raw = str(stmt.children[1]).lower()
                 src_raw = str(stmt.children[2])
+                if src_raw.lower() in ("@any", "any"):
+                    src_raw = src_raw.lower()
                 dst_raw = str(stmt.children[3])
+                if dst_raw.lower() in ("@any", "any"):
+                    dst_raw = dst_raw.lower()
 
                 if len(stmt.children) >= 6 and getattr(stmt.children[4], "type", None) == "PORT_EXPR":
                     port_raw = str(stmt.children[4])
@@ -252,7 +261,12 @@ class VipnetAstAndUziEngine:
                 return
             node_name = str(current_id_node.get("name", current_id_node.get("id", "vipnet-peer")))
             raw_tunnel = str(current_id_node["tunnel"])
-            mtu_val = int(current_id_node.get("mtu", 1360))
+            raw_mtu = current_id_node.get("mtu", 1360)
+            if isinstance(raw_mtu, str) and not raw_mtu.isdigit():
+                raise ValueError(f"Некорректное значение MTU в секции [id]: '{raw_mtu}'")
+            mtu_val = int(raw_mtu)
+            if not (576 <= mtu_val <= 9000):
+                raise ValueError(f"MTU={mtu_val} вне допустимого диапазона 576..9000")
             cidr_str = self._ip_range_to_cidr(raw_tunnel)
             rules.append(
                 SecurityRuleNode(
@@ -418,7 +432,15 @@ class VipnetAstAndUziEngine:
 
         if rego_denials is None:
             for r in rules:
-                if r.effect == "allow" and r.subject_cidr_or_role in ("@any", "0.0.0.0/0", "*", "any"):
+                subj_low = r.subject_cidr_or_role.lower()
+                is_broad = subj_low in ("@any", "0.0.0.0/0", "*", "any", "0.0.0.0-255.255.255.255")
+                if not is_broad:
+                    try:
+                        if "/" in subj_low and ipaddress.IPv4Network(subj_low, strict=False).prefixlen <= 1:
+                            is_broad = True
+                    except ValueError:
+                        pass
+                if r.effect == "allow" and is_broad:
                     if r.port_range[0] <= 22 <= r.port_range[1]:
                         opa_denials.append(
                             f"[CRITICAL I_block=0] Нарушение МСЭ.3 / УПД.4: открыт порт SSH 22 для "
@@ -619,11 +641,12 @@ class VipnetAstAndUziEngine:
 
         # 4. Расчет ремедиированного показателя U_зи
         remediated_measures = dict(measures_by_group or {})
-        for grp in ("МСЭ", "ЗКС", "УПД", "ИИ"):
-            if grp not in remediated_measures:
-                remediated_measures[grp] = [1.0]
-            else:
-                remediated_measures[grp] = [1.0 for _ in remediated_measures[grp]]
+        if applied_descriptions:
+            for grp in ("МСЭ", "ЗКС", "УПД", "ИИ"):
+                if grp not in remediated_measures:
+                    remediated_measures[grp] = [1.0]
+                else:
+                    remediated_measures[grp] = [1.0 for _ in remediated_measures[grp]]
 
         from src.vipnet.z3_smt_tunnel_verifier import Z3VipnetSmtVerifier
 

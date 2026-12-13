@@ -257,14 +257,14 @@ class RuGovPiiHybridDetector:
         r"(?<!\d)(\d{10}|\d{12}|\d{13}|\d{15}|\d{20}|\d{25})(?!\d)"
     )
     _SPACED_INN_RE = re.compile(
-        r"(?<!\d)(\d{4}[\s-]\d{4}[\s-]\d{2}(?:[\s-]\d{2})?|\d{4}[\s-]\d{6}(?:[\s-]\d{2})?)(?!\d)"
+        r"(?<!\d)(\d{4}[\s-]\d{4}[\s-]\d{4}|\d{4}[\s-]\d{4}[\s-]\d{2}(?:[\s-]\d{2})?|\d{4}[\s-]\d{6}(?:[\s-]\d{2})?)(?!\d)"
     )
     _CARD_OR_OMS_RE = re.compile(
         r"(?<!\d)(\d{4}[-\s]?\d{4}[-\s]?\d{4}[-\s]?\d{4})(?!\d)"
     )
     _PASSPORT_CONTEXT_RE = re.compile(
-        r"(?:паспорт[ауом]?|серия\s+и\s+номер|док(?:умент)?\s*№?)\s*[:№]?\s*"
-        r"(\d{2}[-\s]?\d{2}[\s№-]*\d{6})(?!\d)",
+        r"(?:паспорт[ауом]?|серия\s+и\s+номер|док(?:умент)?\s*№?)(?:\s+серия)?\s*[:№]?\s*"
+        r"(\d{2}[-\s]?\d{2}(?:[\s№-]|(?:\s+номер\s+))*\d{6})(?!\d)",
         re.IGNORECASE,
     )
     _PASSPORT_BARE_RE = re.compile(r"(?<!\d)(\d{2}[-\s]\d{2}[-\s]\d{6})(?!\d)")
@@ -274,18 +274,30 @@ class RuGovPiiHybridDetector:
     )
     _EMAIL_RE = re.compile(r"\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,10}\b")
 
-    # Морфологический шаблон русских ФИО во всех падежах + инициалы + 2-словное ФИО
+    # Морфологический шаблон русских ФИО во всех падежах + дефисные/редкие фамилии + CAPS + инициалы + 2-словное ФИО
     _FIO_CASE_RE = re.compile(
-        r"\b([А-ЯЁ][а-яё]{2,24}(?:ов|ев|ёв|ин|ын|ский|цкий|ой|ий|ко|ук|юк|ич|ова|ева|ёва|"
-        r"ина|ына|ская|цкая|ая|яя|"
-        r"ову|еву|ёву|ину|ыну|скому|цкому|овой|евой|ёвой|иной|ыной|ской|цкой|ого|его|ому|ему|ую|юю|"
-        r"овым|евым|ёвым|иным|ыным|ским|цким|ым|им|ове|еве|ёве|ине|ыне))\s+"
+        r"\b((?:[А-ЯЁ][а-яё]{1,20}-)?[А-ЯЁ][а-яё]{2,24})\s+"
         r"([А-ЯЁ][а-яё]{2,18})\s+"
         r"([А-ЯЁ][а-яё]{2,20}(?:ович|евич|ич|овна|евна|ична|инична|"
         r"овича|евича|ича|овны|евны|ичны|иничны|"
         r"овичу|евичу|ичу|овне|евне|ичне|иничне|"
         r"овичем|евичем|ичем|овной|евной|ичной|иничной|"
         r"овиче|евиче|иче|овну|евну|ичну|иничну))\b"
+    )
+    _FIO_CAPS_RE = re.compile(
+        r"\b((?:[А-ЯЁ]{2,20}-)?[А-ЯЁ]{2,24})\s+"
+        r"([А-ЯЁ]{2,18})\s+"
+        r"([А-ЯЁ]{2,20}(?:ОВИЧ|ЕВИЧ|ИЧ|ОВНА|ЕВНА|ИЧНА|ИНИЧНА|"
+        r"ОВИЧА|ЕВИЧА|ИЧА|ОВНЫ|ЕВНЫ|ИЧНЫ|ИНИЧНЫ|"
+        r"ОВИЧУ|ЕВИЧУ|ИЧУ|ОВНЕ|ЕВНЕ|ИЧНЕ|ИНИЧНЕ|"
+        r"ОВИЧЕМ|ЕВИЧЕМ|ИЧЕМ|ОВНОЙ|ЕВНОЙ|ИЧНОЙ|ИНИЧНОЙ|"
+        r"ОВИЧЕ|ЕВИЧЕ|ИЧЕ|ОВНУ|ЕВНУ|ИЧНУ|ИНИЧНУ))\b"
+    )
+    _FIO_INITIALS_BEFORE_RE = re.compile(
+        r"\b([А-ЯЁ]\.(?:\s*[А-ЯЁ]\.)?)\s+"
+        r"((?:[А-ЯЁ][а-яё]{1,20}-)?[А-ЯЁ][а-яё]{2,24}(?:ов|ев|ёв|ин|ын|ский|цкий|ой|ий|ко|ук|юк|ич|ова|ева|ёва|"
+        r"ина|ына|ская|цкая|ая|яя|ову|еву|ёву|ину|ыну|скому|цкому|овой|евой|ёвой|иной|ыной|"
+        r"ской|цкой|ого|его|ому|ему|ую|юю|овым|евым|ёвым|иным|ыным|ским|цким|ым|им|ове|еве|ёве|ине|ыне))\b"
     )
     _FIO_FIRST_PATR_SUR_RE = re.compile(
         r"\b([А-ЯЁ][а-яё]{2,18})\s+"
@@ -333,6 +345,8 @@ class RuGovPiiHybridDetector:
             "документов", "паспорт", "снилс", "адрес", "телефон", "областной",
             "городской", "районный", "государственный", "муниципальный", "округ",
             "центр", "центра", "служба", "службы", "инспекция", "фонд", "банк",
+            "улице", "улицы", "улицу", "улицей", "проспекте", "проспекта",
+            "бульваре", "бульвара", "переулке", "переулка", "автор",
         }
     )
 
@@ -684,8 +698,10 @@ class RuGovPiiHybridDetector:
                 )
             )
 
-        # 7. ФИО (3-словные в падежах в обоих порядках, инициалы, Имя+Отчество и 2-словные), адреса и мед. сведения
+        # 7. ФИО (3-словные в падежах в обоих порядках, CAPS, инициалы, Имя+Отчество и 2-словные), адреса и мед. сведения
         for m in self._FIO_CASE_RE.finditer(text):
+            if m.group(1).lower() in self._FIO_NON_PERSON_STOPWORDS:
+                continue
             raw = m.group(0)
             stem_key = normalize_ru_fio_canonical_key(raw)
             candidates.append(
@@ -696,6 +712,43 @@ class RuGovPiiHybridDetector:
                     char_start=m.start(0),
                     char_end=m.end(0),
                     confidence=0.97,
+                    checksum_verified=False,
+                    detector_source="HYBRID_ENSEMBLE",
+                )
+            )
+
+        for m in self._FIO_CAPS_RE.finditer(text):
+            if m.group(1).lower() in self._FIO_NON_PERSON_STOPWORDS:
+                continue
+            raw = m.group(0)
+            stem_key = normalize_ru_fio_canonical_key(raw)
+            candidates.append(
+                DetectedPiiSpan(
+                    category=PiiEntityCategory.PERSON_FIO,
+                    raw_value=raw,
+                    normalized_value=stem_key,
+                    char_start=m.start(0),
+                    char_end=m.end(0),
+                    confidence=0.96,
+                    checksum_verified=False,
+                    detector_source="HYBRID_ENSEMBLE",
+                )
+            )
+
+        for m in self._FIO_INITIALS_BEFORE_RE.finditer(text):
+            if m.group(2).lower() in self._FIO_NON_PERSON_STOPWORDS:
+                continue
+            raw = m.group(0)
+            sur_stem = _SURNAME_SUFFIX_RE.sub("", m.group(2).lower().replace("ё", "е")) or m.group(2).lower()
+            initials = re.sub(r"\s+", "", m.group(1).lower().replace("ё", "е"))
+            candidates.append(
+                DetectedPiiSpan(
+                    category=PiiEntityCategory.PERSON_FIO,
+                    raw_value=raw,
+                    normalized_value=f"init:{sur_stem}:{initials}",
+                    char_start=m.start(0),
+                    char_end=m.end(0),
+                    confidence=0.95,
                     checksum_verified=False,
                     detector_source="HYBRID_ENSEMBLE",
                 )
