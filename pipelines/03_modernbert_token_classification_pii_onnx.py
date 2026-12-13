@@ -153,12 +153,40 @@ def train_and_export_modernbert_pii_onnx_int8(
     if execute_training:
         try:
             import torch
+            from datasets import Dataset
             from transformers import (
                 AutoModelForTokenClassification,
                 AutoTokenizer,
+                DataCollatorForTokenClassification,
                 Trainer,
                 TrainingArguments,
             )
+
+            jsonl_path = Path(train_jsonl)
+            if not jsonl_path.is_file():
+                fallback_synth = Path("data/synth_59fz_pii_and_attacks_15k.jsonl")
+                if fallback_synth.is_file():
+                    jsonl_path = fallback_synth
+                else:
+                    raise FileNotFoundError(f"Не найден обучающий датасет: {train_jsonl}")
+
+            rows: list[dict[str, Any]] = []
+            with jsonl_path.open("r", encoding="utf-8") as fh:
+                for line in fh:
+                    line = line.strip()
+                    if not line:
+                        continue
+                    rec = json.loads(line)
+                    if "tokens" in rec and "ner_tags" in rec:
+                        rows.append({"tokens": rec["tokens"], "ner_tags": rec["ner_tags"]})
+                    elif "text" in rec:
+                        words = rec["text"].split()
+                        rows.append({"tokens": words, "ner_tags": ["O"] * len(words)})
+                    if len(rows) >= 5000:
+                        break
+
+            if not rows:
+                raise ValueError(f"Датасет {jsonl_path} не содержит записей для обучения NER")
 
             tokenizer = AutoTokenizer.from_pretrained(base_model_id)
             model = AutoModelForTokenClassification.from_pretrained(
@@ -167,9 +195,26 @@ def train_and_export_modernbert_pii_onnx_int8(
                 id2label=ID2LABEL,
                 label2id=LABEL2ID,
             )
+
+            def _tokenize_and_align(batch: dict[str, list[Any]]) -> dict[str, Any]:
+                tokenized = tokenizer(
+                    batch["tokens"],
+                    truncation=True,
+                    max_length=256,
+                    is_split_into_words=True,
+                )
+                aligned = [
+                    align_word_labels_to_subwords(tokenized.word_ids(batch_index=i), tags)
+                    for i, tags in enumerate(batch["ner_tags"])
+                ]
+                tokenized["labels"] = aligned
+                return tokenized
+
+            hf_ds = Dataset.from_list(rows).map(_tokenize_and_align, batched=True, remove_columns=["tokens", "ner_tags"])
+            hf_ckpt_dir = f"{output_onnx_dir}/hf_checkpoints"
             use_bf16 = torch.cuda.is_available() and device.startswith("cuda")
             training_args = TrainingArguments(
-                output_dir=f"{output_onnx_dir}/hf_checkpoints",
+                output_dir=hf_ckpt_dir,
                 per_device_train_batch_size=16,
                 gradient_accumulation_steps=2,
                 learning_rate=3e-5,
@@ -179,9 +224,19 @@ def train_and_export_modernbert_pii_onnx_int8(
                 save_strategy="epoch",
                 report_to="none",
             )
-            _ = (model, tokenizer, training_args, Trainer, train_jsonl)
-            # В текущей сборке цикл trainer.train() не вызывается без подготовленного Dataset
-            training_executed = False
+            trainer = Trainer(
+                model=model,
+                args=training_args,
+                train_dataset=hf_ds,
+                data_collator=DataCollatorForTokenClassification(tokenizer=tokenizer),
+            )
+            trainer.train()
+            best_hf_dir = f"{output_onnx_dir}/hf_final"
+            trainer.save_model(best_hf_dir)
+            tokenizer.save_pretrained(best_hf_dir)
+            export_checkpoint_to_onnx_int8(best_hf_dir, output_onnx_dir)
+            tokenizer.save_pretrained(output_onnx_dir)
+            training_executed = True
         except Exception as exc:
             print(f"[RuModernBERT-NER] Тренировка пропущена (автономный режим): {exc}")
 

@@ -3,7 +3,11 @@
 from __future__ import annotations
 
 import ipaddress
+import json
 import re
+import shutil
+import subprocess
+from pathlib import Path
 from typing import Any, Literal
 
 import lark
@@ -366,6 +370,34 @@ class VipnetAstAndUziEngine:
         except Exception:
             return s
 
+    @staticmethod
+    def _evaluate_rego_policy(rules: list[SecurityRuleNode]) -> list[str] | None:
+        """
+        Выполняет проверку правил через бинарник Open Policy Agent (`opa eval`)
+        по политике `policies/fstec_117_guit.rego`. Возвращает None, если `opa` не установлен.
+        """
+        opa_bin = shutil.which("opa")
+        rego_path = Path(__file__).resolve().parents[2] / "policies" / "fstec_117_guit.rego"
+        if not opa_bin or not rego_path.is_file():
+            return None
+        payload = json.dumps({"rules": [r.model_dump() for r in rules]}, ensure_ascii=False)
+        try:
+            proc = subprocess.run(
+                [opa_bin, "eval", "-d", str(rego_path), "-I", "data.guit.fstec117", "--format", "json"],
+                input=payload,
+                text=True,
+                capture_output=True,
+                timeout=5,
+                check=True,
+            )
+            parsed = json.loads(proc.stdout)
+            val = parsed["result"][0]["expressions"][0]["value"]
+            denies = list(val.get("deny", []))
+            warnings = list(val.get("warnings", []))
+            return denies + warnings
+        except Exception:
+            return None
+
     def evaluate_opa_and_calculate_uzi(
         self,
         rules: list[SecurityRuleNode],
@@ -381,25 +413,27 @@ class VipnetAstAndUziEngine:
         """
         active_weights = weights or DEFAULT_FSTEC_117_K1_WEIGHTS
         effective_measures = measures_by_group or {}
-        opa_denials: list[str] = []
+        rego_denials = self._evaluate_rego_policy(rules)
+        opa_denials: list[str] = list(rego_denials) if rego_denials is not None else []
 
-        for r in rules:
-            if r.effect == "allow" and r.subject_cidr_or_role in ("@any", "0.0.0.0/0", "*", "any"):
-                if r.port_range[0] <= 22 <= r.port_range[1]:
+        if rego_denials is None:
+            for r in rules:
+                if r.effect == "allow" and r.subject_cidr_or_role in ("@any", "0.0.0.0/0", "*", "any"):
+                    if r.port_range[0] <= 22 <= r.port_range[1]:
+                        opa_denials.append(
+                            f"[CRITICAL I_block=0] Нарушение МСЭ.3 / УПД.4: открыт порт SSH 22 для "
+                            f"{r.subject_cidr_or_role} в правиле {r.rule_id} (строка {r.span.line_start})"
+                        )
+                    if r.port_range[0] <= 8000 <= r.port_range[1]:
+                        opa_denials.append(
+                            f"[CRITICAL I_block=0] Нарушение ИИ.2 / ЗИС.3: прямой доступ {r.subject_cidr_or_role} "
+                            f"к порту LLM АИСТ (8000) в правиле {r.rule_id} (строка {r.span.line_start})"
+                        )
+                if r.section == "tunnel" and r.mtu_value > 1400:
                     opa_denials.append(
-                        f"[CRITICAL I_block=0] Нарушение МСЭ.3 / УПД.4: открыт порт SSH 22 для "
-                        f"{r.subject_cidr_or_role} в правиле {r.rule_id} (строка {r.span.line_start})"
+                        f"[WARNING ЗКС.2] Риск потери пакетов (MTU Drop): MTU={r.mtu_value} > 1400 "
+                        f"в правиле {r.rule_id} (строка {r.span.line_start})"
                     )
-                if r.port_range[0] <= 8000 <= r.port_range[1]:
-                    opa_denials.append(
-                        f"[CRITICAL I_block=0] Нарушение ИИ.2 / ЗИС.3: прямой доступ {r.subject_cidr_or_role} "
-                        f"к порту LLM АИСТ (8000) в правиле {r.rule_id} (строка {r.span.line_start})"
-                    )
-            if r.section == "tunnel" and r.mtu_value > 1400:
-                opa_denials.append(
-                    f"[WARNING ЗКС.2] Риск потери пакетов (MTU Drop): MTU={r.mtu_value} > 1400 "
-                    f"в правиле {r.rule_id} (строка {r.span.line_start})"
-                )
 
         if z3_has_cleartext_leak:
             opa_denials.append(
@@ -491,8 +525,8 @@ class VipnetAstAndUziEngine:
                             RemediationAction(
                                 action_type="RESTRICT_SUBNET",
                                 target_rule_id=r.rule_id,
-                                parameters={"trusted_cidr": "10.55.10.0/24"},
-                                description="Изоляция порта LLM АИСТ (8000) для подсети шлюза 10.55.10.0/24",
+                                parameters={"trusted_cidr": "10.221.0.21/32"},
+                                description="Изоляция порта LLM АИСТ (8000) для шлюза 10.221.0.21/32",
                             )
                         )
                 if r.section == "tunnel" and r.mtu_value > 1400:

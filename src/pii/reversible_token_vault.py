@@ -9,7 +9,12 @@ import os
 import re
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
-from typing import Protocol
+from typing import Any, Protocol
+
+try:
+    import psycopg
+except ImportError:  # pragma: no cover
+    psycopg = None  # type: ignore[assignment]
 
 from cryptography.hazmat.primitives import hashes
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
@@ -86,26 +91,131 @@ class PostgreSqlRlsVaultBackend:
     """
     Промышленный бэкенд для взаимодействия с PostgreSQL 16 (таблица pii_token_vault)
     с обязательной сессионной изоляцией через Row-Level Security (RLS).
+    При отсутствии драйвера psycopg или недоступности БД в локальных тестах
+    откатывается на InMemoryRlsVaultBackend (если fallback_to_memory=True).
     """
 
-    def __init__(self, dsn: str | None = None) -> None:
-        self.dsn = dsn or os.getenv(
-            "AIST_GUARD_DB_DSN",
-            "postgresql://aist_guard_app:AistGuard2026_Secret!@10.221.0.24:5432/aist_smev_vault",
-        )
+    def __init__(self, dsn: str | None = None, fallback_to_memory: bool = True) -> None:
+        self.dsn = dsn if dsn is not None else os.getenv("AIST_GUARD_DB_DSN", "").strip()
+        self.fallback_to_memory = fallback_to_memory
+        self._current_session_context: str | None = None
         self._in_memory_fallback = InMemoryRlsVaultBackend()
 
+    def _can_use_postgres(self) -> bool:
+        return psycopg is not None and bool(self.dsn)
+
+    def _open_rls_connection(self, citizen_session_id: str) -> Any:
+        assert psycopg is not None
+        conn = psycopg.connect(self.dsn, connect_timeout=2)
+        with conn.cursor() as cur:
+            cur.execute(
+                "SELECT set_config('app.current_citizen_session_id', %s, true)",
+                (citizen_session_id,),
+            )
+        return conn
+
     def set_session_context(self, citizen_session_id: str) -> None:
+        self._current_session_context = citizen_session_id
         self._in_memory_fallback.set_session_context(citizen_session_id)
 
     def upsert_entry(self, entry: EncryptedVaultEntry) -> None:
-        self._in_memory_fallback.upsert_entry(entry)
+        if not self._can_use_postgres():
+            self._in_memory_fallback.upsert_entry(entry)
+            return
+        try:
+            with self._open_rls_connection(entry.citizen_session_id) as conn:
+                with conn.cursor() as cur:
+                    cur.execute(
+                        """
+                        INSERT INTO pii_token_vault (
+                            citizen_session_id, department_mandate, token_placeholder,
+                            pii_category, value_hmac_fingerprint, nonce_b64,
+                            ciphertext_b64, aad_b64, created_at_utc, expires_at_utc
+                        ) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+                        ON CONFLICT (citizen_session_id, token_placeholder) DO UPDATE SET
+                            department_mandate = EXCLUDED.department_mandate,
+                            pii_category = EXCLUDED.pii_category,
+                            value_hmac_fingerprint = EXCLUDED.value_hmac_fingerprint,
+                            nonce_b64 = EXCLUDED.nonce_b64,
+                            ciphertext_b64 = EXCLUDED.ciphertext_b64,
+                            aad_b64 = EXCLUDED.aad_b64,
+                            expires_at_utc = EXCLUDED.expires_at_utc
+                        """,
+                        (
+                            entry.citizen_session_id,
+                            entry.department_mandate,
+                            entry.token_placeholder,
+                            entry.category.value,
+                            entry.value_hmac_fingerprint,
+                            entry.nonce_b64,
+                            entry.ciphertext_b64,
+                            entry.aad_b64,
+                            entry.created_at_utc,
+                            entry.expires_at_utc,
+                        ),
+                    )
+                conn.commit()
+        except Exception:
+            if not self.fallback_to_memory:
+                raise
+            self._in_memory_fallback.upsert_entry(entry)
 
     def get_session_entries(self, citizen_session_id: str) -> dict[str, EncryptedVaultEntry]:
-        return self._in_memory_fallback.get_session_entries(citizen_session_id)
+        if not self._can_use_postgres():
+            return self._in_memory_fallback.get_session_entries(citizen_session_id)
+        try:
+            entries: dict[str, EncryptedVaultEntry] = {}
+            with self._open_rls_connection(citizen_session_id) as conn, conn.cursor() as cur:
+                cur.execute(
+                    """
+                    SELECT citizen_session_id, department_mandate, token_placeholder,
+                           pii_category, value_hmac_fingerprint, nonce_b64,
+                           ciphertext_b64, aad_b64, created_at_utc, expires_at_utc
+                    FROM pii_token_vault
+                    WHERE citizen_session_id = %s AND expires_at_utc > NOW()
+                    """,
+                    (citizen_session_id,),
+                )
+                for row in cur.fetchall():
+                    entry = EncryptedVaultEntry(
+                        citizen_session_id=row[0],
+                        department_mandate=row[1],
+                        token_placeholder=row[2],
+                        category=PiiEntityCategory(row[3]),
+                        value_hmac_fingerprint=row[4],
+                        nonce_b64=row[5],
+                        ciphertext_b64=row[6],
+                        aad_b64=row[7],
+                        created_at_utc=row[8],
+                        expires_at_utc=row[9],
+                    )
+                    entries[entry.token_placeholder] = entry
+            return entries
+        except Exception:
+            if not self.fallback_to_memory:
+                raise
+            return self._in_memory_fallback.get_session_entries(citizen_session_id)
 
     def purge_expired_or_session(self, citizen_session_id: str) -> int:
-        return self._in_memory_fallback.purge_expired_or_session(citizen_session_id)
+        if not self._can_use_postgres():
+            return self._in_memory_fallback.purge_expired_or_session(citizen_session_id)
+        try:
+            with self._open_rls_connection(citizen_session_id) as conn:
+                with conn.cursor() as cur:
+                    cur.execute(
+                        """
+                        DELETE FROM pii_token_vault
+                        WHERE citizen_session_id = %s OR expires_at_utc <= NOW()
+                        """,
+                        (citizen_session_id,),
+                    )
+                    deleted = int(cur.rowcount or 0)
+                conn.commit()
+            return deleted
+        except Exception:
+            if not self.fallback_to_memory:
+                raise
+            return self._in_memory_fallback.purge_expired_or_session(citizen_session_id)
 
 
 class ReversiblePiiTokenVault:

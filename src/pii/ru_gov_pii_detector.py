@@ -358,9 +358,111 @@ class RuGovPiiHybridDetector:
             "checkpoints/ru_modernbert_pii_int8/model_quantized.onnx",
         )
         self._ort_session: Any | None = None
-        if ort is not None and Path(self.onnx_model_path).is_file():
+        self._ort_tokenizer: Any | None = None
+        self._id2label: dict[int, str] = {}
+        model_file = Path(self.onnx_model_path)
+        if ort is not None and model_file.is_file():
             providers = ["CUDAExecutionProvider", "CPUExecutionProvider"]
             self._ort_session = ort.InferenceSession(self.onnx_model_path, providers=providers)
+            try:
+                from transformers import AutoTokenizer
+
+                self._ort_tokenizer = AutoTokenizer.from_pretrained(str(model_file.parent))
+                meta_file = model_file.parent / "export_metadata.json"
+                if meta_file.is_file():
+                    import json
+
+                    labels = json.loads(meta_file.read_text(encoding="utf-8")).get("bio_labels", [])
+                    self._id2label = {i: lbl for i, lbl in enumerate(labels)}
+            except Exception:
+                self._ort_tokenizer = None
+
+    def _detect_onnx_ner_spans(self, text: str) -> list[DetectedPiiSpan]:
+        """Запускает инференс RuModernBERT-NER ONNX INT8 при наличии весов и токенизатора."""
+        if self._ort_session is None or self._ort_tokenizer is None or not text.strip():
+            return []
+        try:
+            import numpy as np
+
+            enc = self._ort_tokenizer(
+                text,
+                return_offsets_mapping=True,
+                truncation=True,
+                max_length=512,
+                return_tensors="np",
+            )
+            offsets = enc.pop("offset_mapping")[0]
+            feed = {
+                inp.name: enc[inp.name].astype(np.int64)
+                for inp in self._ort_session.get_inputs()
+                if inp.name in enc
+            }
+            logits = self._ort_session.run(None, feed)[0][0]
+            pred_ids = np.argmax(logits, axis=-1)
+            cat_map = {c.value: c for c in PiiEntityCategory}
+            spans: list[DetectedPiiSpan] = []
+            cur_cat: PiiEntityCategory | None = None
+            cur_start = -1
+            cur_end = -1
+            for tok_idx, (start, end) in enumerate(offsets):
+                if start == end:
+                    continue
+                tag = self._id2label.get(int(pred_ids[tok_idx]), "O")
+                if tag.startswith("B-"):
+                    if cur_cat is not None:
+                        raw_val = text[cur_start:cur_end]
+                        spans.append(
+                            DetectedPiiSpan(
+                                category=cur_cat,
+                                raw_value=raw_val,
+                                normalized_value=raw_val,
+                                char_start=cur_start,
+                                char_end=cur_end,
+                                confidence=0.90,
+                                checksum_verified=False,
+                                detector_source="ONNX_MODERNBERT_NER",
+                            )
+                        )
+                    cat = cat_map.get(tag[2:])
+                    if cat is not None:
+                        cur_cat, cur_start, cur_end = cat, int(start), int(end)
+                    else:
+                        cur_cat = None
+                elif tag.startswith("I-") and cur_cat is not None and tag[2:] == cur_cat.value:
+                    cur_end = int(end)
+                else:
+                    if cur_cat is not None:
+                        raw_val = text[cur_start:cur_end]
+                        spans.append(
+                            DetectedPiiSpan(
+                                category=cur_cat,
+                                raw_value=raw_val,
+                                normalized_value=raw_val,
+                                char_start=cur_start,
+                                char_end=cur_end,
+                                confidence=0.90,
+                                checksum_verified=False,
+                                detector_source="ONNX_MODERNBERT_NER",
+                            )
+                        )
+                        cur_cat = None
+            if cur_cat is not None:
+                raw_val = text[cur_start:cur_end]
+                spans.append(
+                    DetectedPiiSpan(
+                        category=cur_cat,
+                        raw_value=raw_val,
+                        normalized_value=raw_val,
+                        char_start=cur_start,
+                        char_end=cur_end,
+                        confidence=0.90,
+                        checksum_verified=False,
+                        detector_source="ONNX_MODERNBERT_NER",
+                    )
+                )
+            return spans
+        except Exception:
+            return []
 
     def detect_all_pii(self, text: str) -> list[DetectedPiiSpan]:
         """
@@ -721,6 +823,7 @@ class RuGovPiiHybridDetector:
                 )
             )
 
+        candidates.extend(self._detect_onnx_ner_spans(text))
         return self._resolve_overlapping_spans(candidates)
 
     @staticmethod
