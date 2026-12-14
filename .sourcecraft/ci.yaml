@@ -24,7 +24,7 @@ tasks:
       - name: Run Ruff linter and formatting check
         run: |
           uv venv .venv --python 3.12
-          uv pip install ruff pydantic cryptography numpy z3-solver fastapi httpx lark pytest
+          uv pip install ruff pydantic cryptography numpy z3-solver fastapi httpx lark pytest tokenizers
           uv run ruff check src/ pipelines/ tests/
       - name: Validate OPA Rego policy (fstec_117_guit.rego)
         run: |

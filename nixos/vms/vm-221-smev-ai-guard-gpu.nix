@@ -10,7 +10,8 @@
     prefixLength = 24;
   }];
   networking.defaultGateway = "10.221.0.1";
-  networking.nameservers = [ "10.55.10.1" "1.1.1.1" "8.8.8.8" ];
+  # DNS лаборатории 120A-Lab — 10.55.10.254 (памятка студента; 10.55.10.X — серверы pve-XX)
+  networking.nameservers = [ "10.55.10.254" "1.1.1.1" "8.8.8.8" ];
 
   # Драйвер NVIDIA Open Kernel Module для архитектуры Blackwell (RTX 5080 sm_120)
   services.xserver.videoDrivers = [ "nvidia" ];
@@ -54,7 +55,7 @@
         VAULT_KEY="$(${pkgs.openssl}/bin/openssl rand -hex 32)"
         cat > /etc/aist-smev-guard/secrets.env <<EOF
 AIST_AUDIT_HMAC_KEY=$AUDIT_KEY
-AIST_VAULT_MASTER_KEY=$VAULT_KEY
+AIST_MASTER_KEY_HEX=$VAULT_KEY
 EOF
         chown root:aistguard /etc/aist-smev-guard/secrets.env
         chmod 0640 /etc/aist-smev-guard/secrets.env

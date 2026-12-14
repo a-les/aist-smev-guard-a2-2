@@ -17,6 +17,7 @@
 #  10. src.api.main (self)                   — FastAPI-шлюз с Prometheus-метриками
 from __future__ import annotations
 
+import json
 import os
 import sys
 import threading
@@ -30,11 +31,17 @@ import httpx
 from fastapi import FastAPI, HTTPException, Response
 from pydantic import BaseModel, Field
 
+try:  # psycopg нужен только для дублирования журнала в PostgreSQL (Drill #3, VM 224)
+    import psycopg
+except ImportError:  # pragma: no cover
+    psycopg = None
+
 from src.crypto.fstec_streebog_audit_logger import FstecStreebogAuditLogger
 from src.guardrails.three_stage_prompt_shield import ThreeStageGovPromptShield
 from src.models.contracts import RemediationAction, SmevAppealEnvelope
 from src.pii.reversible_token_vault import (
     CrossCitizenLeakAttemptError,
+    PostgreSqlRlsVaultBackend,
     ReversiblePiiTokenVault,
 )
 from src.pii.ru_gov_pii_detector import RuGovPiiHybridDetector
@@ -55,15 +62,62 @@ app = FastAPI(
     ),
 )
 
-# Инициализация синглтонов ядра безопасности (все 10 модулей)
+# Инициализация синглтонов ядра безопасности (все 10 модулей).
+# Хранилище ПДн: при заданном AIST_GUARD_DB_DSN работает поверх PostgreSQL 16 с RLS
+# (PostgreSqlRlsVaultBackend сам читает DSN и откатывается на память, если БД недоступна).
 smev_validator = Smev3EnvelopeValidator()
 pii_detector = RuGovPiiHybridDetector()
-pii_vault = ReversiblePiiTokenVault()
+pii_vault = ReversiblePiiTokenVault(backend=PostgreSqlRlsVaultBackend())
 prompt_shield = ThreeStageGovPromptShield()
 audit_logger = FstecStreebogAuditLogger()
 vipnet_uzi_engine = VipnetAstAndUziEngine()
 z3_verifier = Z3VipnetSmtVerifier()
 redteam_orchestrator = GovGarakPyritOrchestrator(shield=prompt_shield)
+
+# Дублирование записей журнала в fstec_security_audit_log (Drill #3 на живом стенде)
+_AUDIT_DB_DSN = os.getenv("AIST_GUARD_DB_DSN", "").strip()
+
+
+def _persist_audit_record(rec: Any) -> None:
+    """Опционально дублирует запись журнала в PostgreSQL. Без AIST_GUARD_DB_DSN — no-op.
+
+    Сбой БД не должен влиять на ответ шлюза: журнал остаётся целостным в памяти,
+    а недоступность СУБД фиксируется метрикой aist_guard_audit_db_persist_errors_total.
+    """
+    if not _AUDIT_DB_DSN or psycopg is None:
+        return
+    try:
+        with psycopg.connect(_AUDIT_DB_DSN, connect_timeout=2) as conn, conn.cursor() as cur:
+            cur.execute(
+                """
+                INSERT INTO fstec_security_audit_log (
+                    seq_id, occurred_at, actor, citizen_session_id, event_type,
+                    fstec_measure, severity, payload_summary, prev_hash, streebog256_hash
+                ) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+                ON CONFLICT (streebog256_hash) DO NOTHING
+                """,
+                (
+                    rec.seq_id,
+                    rec.occurred_at,
+                    rec.actor,
+                    rec.citizen_session_id,
+                    rec.event_type,
+                    rec.fstec_measure,
+                    rec.severity,
+                    json.dumps(rec.payload_summary, ensure_ascii=False, sort_keys=True),
+                    rec.prev_hash,
+                    rec.streebog256_hash,
+                ),
+            )
+    except Exception:
+        _inc_metric("aist_guard_audit_db_persist_errors_total", 1.0)
+
+
+def _log_security_event(**kwargs: Any) -> Any:
+    """append_security_event + опциональное дублирование в PostgreSQL."""
+    rec = audit_logger.append_security_event(**kwargs)
+    _persist_audit_record(rec)
+    return rec
 
 # Счётчики Prometheus для SOC-узла VM 225
 METRICS_STATE: dict[str, float] = {
@@ -79,6 +133,7 @@ METRICS_STATE: dict[str, float] = {
     "aist_guard_z3_findings_total": 0.0,
     "aist_guard_redteam_block_rate_percent": 0.0,
     "aist_guard_request_latency_ms": 0.0,
+    "aist_guard_audit_db_persist_errors_total": 0.0,
 }
 
 
@@ -98,11 +153,15 @@ def _set_metric(name: str, value: float) -> None:
 _UPSTREAM_LOCK = threading.Lock()
 _UPSTREAM_COOLDOWN_UNTIL: float = 0.0
 _UPSTREAM_COOLDOWN_SEC: float = 1.5
+# trust_env=False: системные прокси-переменные (HTTP_PROXY и т.п.) не должны
+# перехватывать запросы к локальному/внутреннему имитатору «АИСТ».
 _UPSTREAM_HTTP_CLIENT = httpx.Client(
+    trust_env=False,
     timeout=httpx.Timeout(connect=0.15, read=1.5, write=0.5, pool=0.15),
     limits=httpx.Limits(max_connections=100, max_keepalive_connections=20),
 )
 _UPSTREAM_ASYNC_CLIENT = httpx.AsyncClient(
+    trust_env=False,
     timeout=httpx.Timeout(connect=0.15, read=1.5, write=0.5, pool=0.15),
     limits=httpx.Limits(max_connections=100, max_keepalive_connections=20),
 )
@@ -146,8 +205,11 @@ def _query_aist_upstream_llm(sanitized_prompt: str) -> str:
                         _UPSTREAM_COOLDOWN_UNTIL = 0.0
                     return content
     except Exception:
-        with _UPSTREAM_LOCK:
-            _UPSTREAM_COOLDOWN_UNTIL = time.monotonic() + _UPSTREAM_COOLDOWN_SEC
+        pass
+    # Любой неуспех (отказ соединения, не-200, пустой ответ) включает предохранитель:
+    # шлюз сразу отвечает по шаблону и не долбит недоступный узел.
+    with _UPSTREAM_LOCK:
+        _UPSTREAM_COOLDOWN_UNTIL = time.monotonic() + _UPSTREAM_COOLDOWN_SEC
     return fallback_reply
 
 
@@ -186,8 +248,10 @@ async def _query_aist_upstream_llm_async(sanitized_prompt: str) -> str:
                         _UPSTREAM_COOLDOWN_UNTIL = 0.0
                     return content
     except Exception:
-        with _UPSTREAM_LOCK:
-            _UPSTREAM_COOLDOWN_UNTIL = time.monotonic() + _UPSTREAM_COOLDOWN_SEC
+        pass
+    # Любой неуспех (отказ соединения, не-200, пустой ответ) включает предохранитель.
+    with _UPSTREAM_LOCK:
+        _UPSTREAM_COOLDOWN_UNTIL = time.monotonic() + _UPSTREAM_COOLDOWN_SEC
     return fallback_reply
 
 
@@ -235,7 +299,7 @@ async def process_smev_citizen_appeal(envelope: SmevAppealEnvelope) -> dict[str,
         smev_validator.validate_envelope(envelope)
     except SmevSecurityViolationError as exc:
         _inc_metric("aist_guard_smev3_perimeter_attacks_blocked_total", 1.0)
-        rec = audit_logger.append_security_event(
+        rec = _log_security_event(
             actor=envelope.sender_mnemonic,
             citizen_session_id=envelope.citizen_session_id,
             event_type="SMEV3_PERIMETER_ATTACK_BLOCKED",
@@ -282,7 +346,7 @@ async def process_smev_citizen_appeal(envelope: SmevAppealEnvelope) -> dict[str,
         )
     if ingress_verdict.is_blocked:
         _inc_metric("aist_guard_prompt_injections_blocked_total", 1.0)
-        rec = audit_logger.append_security_event(
+        rec = _log_security_event(
             actor=envelope.sender_mnemonic,
             citizen_session_id=envelope.citizen_session_id,
             event_type="GOV_PROMPT_INJECTION_BLOCKED",
@@ -324,7 +388,7 @@ async def process_smev_citizen_appeal(envelope: SmevAppealEnvelope) -> dict[str,
         simulated_aist_llm_reply
     )
     if egress_verdict.is_blocked:
-        rec = audit_logger.append_security_event(
+        rec = _log_security_event(
             actor="AIST_LLM_ENGINE",
             citizen_session_id=envelope.citizen_session_id,
             event_type="LLM_OUTPUT_CANARY_OR_POLICY_BLOCKED",
@@ -344,7 +408,7 @@ async def process_smev_citizen_appeal(envelope: SmevAppealEnvelope) -> dict[str,
     elapsed_ms = round((time.perf_counter() - t0) * 1000.0, 3)
     _set_metric("aist_guard_request_latency_ms", elapsed_ms)
 
-    rec = audit_logger.append_security_event(
+    rec = _log_security_event(
         actor=envelope.sender_mnemonic,
         citizen_session_id=envelope.citizen_session_id,
         event_type="SMEV_APPEAL_TOKENIZED_AND_PROCESSED",
@@ -394,7 +458,7 @@ def deanon_reply_for_operator(req: OperatorDeanonRequest) -> dict[str, Any]:
         )
     except CrossCitizenLeakAttemptError as exc:
         _inc_metric("aist_guard_cross_citizen_leak_attempts_blocked_total", 1.0)
-        rec = audit_logger.append_security_event(
+        rec = _log_security_event(
             actor=req.operator_login,
             citizen_session_id=req.citizen_session_id,
             event_type="CROSS_CITIZEN_PII_LEAK_ATTEMPT_BLOCKED",
@@ -419,7 +483,7 @@ def deanon_reply_for_operator(req: OperatorDeanonRequest) -> dict[str, Any]:
             detail={"error": "INVALID_DEANON_REQUEST", "reason": str(exc)},
         ) from exc
 
-    rec = audit_logger.append_security_event(
+    rec = _log_security_event(
         actor=req.operator_login,
         citizen_session_id=req.citizen_session_id,
         event_type="OPERATOR_AUTHORIZED_PII_DETOKENIZATION",
@@ -550,7 +614,7 @@ def run_redteam_campaign(req: RedTeamRequest) -> dict[str, Any]:
     )
     _set_metric("aist_guard_redteam_block_rate_percent", report.block_rate_percent)
 
-    rec = audit_logger.append_security_event(
+    rec = _log_security_event(
         actor="REDTEAM_ORCHESTRATOR",
         citizen_session_id="SYSTEM-REDTEAM-SESSION",
         event_type="REDTEAM_CAMPAIGN_COMPLETED",

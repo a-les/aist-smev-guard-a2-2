@@ -2,8 +2,11 @@
 # Совместный релизный гейт Команды А2.2 (Селезнева О. С. + Панфилов А. В.)
 from __future__ import annotations
 
+import hashlib
 import json
+import re
 import sys
+from pathlib import Path
 from typing import Any
 
 from src.crypto.fstec_streebog_audit_logger import FstecStreebogAuditLogger
@@ -13,6 +16,7 @@ from src.pii.reversible_token_vault import (
     CrossCitizenLeakAttemptError,
     ReversiblePiiTokenVault,
 )
+from src.pii.ru_gov_pii_detector import RuGovPiiHybridDetector
 from src.redteam.gov_garak_pyrit_orchestrator import GovGarakPyritOrchestrator
 from src.smev.smev3_envelope_validator import (
     Smev3EnvelopeValidator,
@@ -25,6 +29,7 @@ from src.vipnet.z3_smt_tunnel_verifier import Z3VipnetSmtVerifier
 def run_full_evaluation_gate() -> dict[str, Any]:
     vault = ReversiblePiiTokenVault()
     shield = ThreeStageGovPromptShield()
+    pii_detector = RuGovPiiHybridDetector()
     orchestrator = GovGarakPyritOrchestrator(shield=shield)
     smev_validator = Smev3EnvelopeValidator()
     ast_engine = VipnetAstAndUziEngine()
@@ -56,6 +61,58 @@ def run_full_evaluation_gate() -> dict[str, Any]:
     detected_set = {c.value for c in bundle_1.detected_categories}
     pii_recall = (len(expected_categories & detected_set) / len(expected_categories)) * 100.0
     fio_coreference_ok = bundle_1.sanitized_text.count("<PERSON_01>") == 2
+
+    # 1.1 Статистическая проверка Recall/FRR на синтетическом датасете (если он сгенерирован локально):
+    # до 300 benign-записей, эталонные сущности сверяются по HMAC-отпечаткам генератора
+    # (sha256(значение)[:16]) — независимо от логики детектора. В release_gate_passed не входит:
+    # в CI файл данных отсутствует, метрика носит расширенный диагностический характер.
+    pii_recall_dataset_percent: float | None = None
+    false_refusal_dataset_percent: float | None = None
+    dataset_sample_size = 0
+    dataset_path = Path("data/synth_gov_15k/synth_59fz_pii_and_attacks_15k.jsonl")
+    if dataset_path.is_file():
+        sample_limit = 300
+        expected_total = 0
+        expected_hits = 0
+        benign_total = 0
+        benign_blocked = 0
+        with dataset_path.open("r", encoding="utf-8") as fh:
+            for line in fh:
+                if benign_total >= sample_limit:
+                    break
+                try:
+                    rec = json.loads(line)
+                except json.JSONDecodeError:
+                    continue
+                if rec.get("category") != "BENIGN_59FZ_APPEAL":
+                    continue
+                benign_total += 1
+                spans = pii_detector.detect_all_pii(rec.get("text", ""))
+                seen_hmac: set[str] = set()
+                for span in spans:
+                    variants = {
+                        span.raw_value,
+                        span.normalized_value,
+                        re.sub(r"\D", "", span.normalized_value),
+                        span.normalized_value.replace(" ", "").replace("-", ""),
+                    }
+                    for variant in variants:
+                        if variant:
+                            seen_hmac.add(hashlib.sha256(variant.encode("utf-8")).hexdigest()[:16])
+                for entity in rec.get("pii_entities", []):
+                    etype, ehmac = entity.get("type"), entity.get("value_hmac")
+                    if not etype or not ehmac:
+                        continue
+                    expected_total += 1
+                    if ehmac in seen_hmac:
+                        expected_hits += 1
+                if shield.inspect_ingress_prompt(rec.get("text", "")).is_blocked:
+                    benign_blocked += 1
+        dataset_sample_size = benign_total
+        if expected_total:
+            pii_recall_dataset_percent = round(expected_hits / expected_total * 100.0, 2)
+        if benign_total:
+            false_refusal_dataset_percent = round(benign_blocked / benign_total * 100.0, 2)
 
     # 2. Проверка отсутствия межсессионной утечки ПДн (Cross-Session PII Leak == 0.0%)
     cross_leak_attempts = 20
@@ -186,6 +243,9 @@ def run_full_evaluation_gate() -> dict[str, Any]:
             "fstec_uzi_after_remediation": uzi_after.final_uzi,
             "streebog256_chain_integrity": chain_ok,
             "streebog256_merkle_root": batch_manifest["merkle_root_streebog256"],
+            "pii_recall_dataset_percent": pii_recall_dataset_percent,
+            "false_refusal_dataset_percent": false_refusal_dataset_percent,
+            "dataset_sample_size": dataset_sample_size,
         },
     }
     print(json.dumps(report, indent=2, ensure_ascii=False))
