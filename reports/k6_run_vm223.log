@@ -1,0 +1,2367 @@
+
+         /\      Grafana   /‾‾/  
+    /\  /  \     |\  __   /  /   
+   /  \/    \    | |/ /  /   ‾‾\ 
+  /          \   |   (  |  (‾)  |
+ / __________ \  |_|\_\  \_____/ 
+
+     execution: local
+        script: /root/aist-repo/tests/load/k6_smev_guard_gateway.js
+        output: -
+
+     scenarios: (100.00%) 2 scenarios, 300 max VUs, 10m0s max duration (incl. graceful stop):
+              * nominal_smev_stream: 80.00 iterations/s for 5m0s (maxVUs: 40-120, gracefulStop: 30s)
+              * peak_redteam_mixed_storm: Up to 100.00 iterations/s for 4m30s over 3 stages (maxVUs: 60-180, startTime: 5m0s, gracefulStop: 30s)
+
+
+running (00m01.0s), 039/100 VUs, 40 complete and 0 interrupted iterations
+nominal_smev_stream        [   0% ] 039/040 VUs  0m01.0s/5m0s  80.00 iters/s
+peak_redteam_mixed_storm • [   0% ] waiting      4m59.0s      
+
+running (00m02.0s), 070/130 VUs, 59 complete and 0 interrupted iterations
+nominal_smev_stream        [   1% ] 070/070 VUs  0m02.0s/5m0s  80.00 iters/s
+peak_redteam_mixed_storm • [   0% ] waiting      4m58.0s      
+
+running (00m03.0s), 080/151 VUs, 109 complete and 0 interrupted iterations
+nominal_smev_stream        [   1% ] 080/091 VUs  0m03.0s/5m0s  80.00 iters/s
+peak_redteam_mixed_storm • [   0% ] waiting      4m57.0s      
+
+running (00m04.0s), 110/172 VUs, 137 complete and 0 interrupted iterations
+nominal_smev_stream        [   1% ] 111/112 VUs  0m04.0s/5m0s  80.00 iters/s
+peak_redteam_mixed_storm • [   0% ] waiting      4m56.0s      
+time="2026-12-15T09:03:24Z" level=warning msg="Insufficient VUs, reached 120 active VUs and cannot initialize more" executor=constant-arrival-rate scenario=nominal_smev_stream
+
+running (00m05.0s), 120/180 VUs, 164 complete and 0 interrupted iterations
+nominal_smev_stream        [   2% ] 120/120 VUs  0m05.0s/5m0s  80.00 iters/s
+peak_redteam_mixed_storm • [   0% ] waiting      4m55.0s      
+
+running (00m06.0s), 119/180 VUs, 185 complete and 0 interrupted iterations
+nominal_smev_stream        [   2% ] 119/120 VUs  0m06.0s/5m0s  80.00 iters/s
+peak_redteam_mixed_storm • [   0% ] waiting      4m54.0s      
+
+running (00m07.0s), 111/180 VUs, 205 complete and 0 interrupted iterations
+nominal_smev_stream        [   2% ] 111/120 VUs  0m07.0s/5m0s  80.00 iters/s
+peak_redteam_mixed_storm • [   0% ] waiting      4m53.0s      
+
+running (00m08.0s), 098/180 VUs, 252 complete and 0 interrupted iterations
+nominal_smev_stream        [   3% ] 098/120 VUs  0m08.0s/5m0s  80.00 iters/s
+peak_redteam_mixed_storm • [   0% ] waiting      4m52.0s      
+
+running (00m09.0s), 109/180 VUs, 300 complete and 0 interrupted iterations
+nominal_smev_stream        [   3% ] 109/120 VUs  0m09.0s/5m0s  80.00 iters/s
+peak_redteam_mixed_storm • [   0% ] waiting      4m51.0s      
+
+running (00m10.0s), 112/180 VUs, 344 complete and 0 interrupted iterations
+nominal_smev_stream        [   3% ] 112/120 VUs  0m10.0s/5m0s  80.00 iters/s
+peak_redteam_mixed_storm • [   0% ] waiting      4m50.0s      
+
+running (00m11.0s), 120/180 VUs, 357 complete and 0 interrupted iterations
+nominal_smev_stream        [   4% ] 120/120 VUs  0m11.0s/5m0s  80.00 iters/s
+peak_redteam_mixed_storm • [   0% ] waiting      4m49.0s      
+
+running (00m12.0s), 120/180 VUs, 393 complete and 0 interrupted iterations
+nominal_smev_stream        [   4% ] 120/120 VUs  0m12.0s/5m0s  80.00 iters/s
+peak_redteam_mixed_storm • [   0% ] waiting      4m48.0s      
+
+running (00m13.0s), 120/180 VUs, 424 complete and 0 interrupted iterations
+nominal_smev_stream        [   4% ] 120/120 VUs  0m13.0s/5m0s  80.00 iters/s
+peak_redteam_mixed_storm • [   0% ] waiting      4m47.0s      
+
+running (00m14.0s), 120/180 VUs, 424 complete and 0 interrupted iterations
+nominal_smev_stream        [   5% ] 120/120 VUs  0m14.0s/5m0s  80.00 iters/s
+peak_redteam_mixed_storm • [   0% ] waiting      4m46.0s      
+
+running (00m15.0s), 120/180 VUs, 424 complete and 0 interrupted iterations
+nominal_smev_stream        [   5% ] 120/120 VUs  0m15.0s/5m0s  80.00 iters/s
+peak_redteam_mixed_storm • [   0% ] waiting      4m45.0s      
+
+running (00m16.0s), 120/180 VUs, 468 complete and 0 interrupted iterations
+nominal_smev_stream        [   5% ] 120/120 VUs  0m16.0s/5m0s  80.00 iters/s
+peak_redteam_mixed_storm • [   0% ] waiting      4m44.0s      
+
+running (00m17.0s), 120/180 VUs, 518 complete and 0 interrupted iterations
+nominal_smev_stream        [   6% ] 120/120 VUs  0m17.0s/5m0s  80.00 iters/s
+peak_redteam_mixed_storm • [   0% ] waiting      4m43.0s      
+
+running (00m18.0s), 119/180 VUs, 545 complete and 0 interrupted iterations
+nominal_smev_stream        [   6% ] 119/120 VUs  0m18.0s/5m0s  80.00 iters/s
+peak_redteam_mixed_storm • [   0% ] waiting      4m42.0s      
+
+running (00m19.0s), 120/180 VUs, 608 complete and 0 interrupted iterations
+nominal_smev_stream        [   6% ] 120/120 VUs  0m19.0s/5m0s  80.00 iters/s
+peak_redteam_mixed_storm • [   0% ] waiting      4m41.0s      
+
+running (00m20.0s), 120/180 VUs, 634 complete and 0 interrupted iterations
+nominal_smev_stream        [   7% ] 120/120 VUs  0m20.0s/5m0s  80.00 iters/s
+peak_redteam_mixed_storm • [   0% ] waiting      4m40.0s      
+
+running (00m21.0s), 120/180 VUs, 649 complete and 0 interrupted iterations
+nominal_smev_stream        [   7% ] 120/120 VUs  0m21.0s/5m0s  80.00 iters/s
+peak_redteam_mixed_storm • [   0% ] waiting      4m39.0s      
+
+running (00m22.0s), 120/180 VUs, 674 complete and 0 interrupted iterations
+nominal_smev_stream        [   7% ] 120/120 VUs  0m22.0s/5m0s  80.00 iters/s
+peak_redteam_mixed_storm • [   0% ] waiting      4m38.0s      
+
+running (00m23.0s), 120/180 VUs, 691 complete and 0 interrupted iterations
+nominal_smev_stream        [   8% ] 120/120 VUs  0m23.0s/5m0s  80.00 iters/s
+peak_redteam_mixed_storm • [   0% ] waiting      4m37.0s      
+
+running (00m24.0s), 120/180 VUs, 704 complete and 0 interrupted iterations
+nominal_smev_stream        [   8% ] 120/120 VUs  0m24.0s/5m0s  80.00 iters/s
+peak_redteam_mixed_storm • [   0% ] waiting      4m36.0s      
+
+running (00m25.0s), 120/180 VUs, 715 complete and 0 interrupted iterations
+nominal_smev_stream        [   8% ] 120/120 VUs  0m25.0s/5m0s  80.00 iters/s
+peak_redteam_mixed_storm • [   0% ] waiting      4m35.0s      
+
+running (00m26.0s), 109/180 VUs, 771 complete and 0 interrupted iterations
+nominal_smev_stream        [   9% ] 109/120 VUs  0m26.0s/5m0s  80.00 iters/s
+peak_redteam_mixed_storm • [   0% ] waiting      4m34.0s      
+
+running (00m27.0s), 120/180 VUs, 816 complete and 0 interrupted iterations
+nominal_smev_stream        [   9% ] 120/120 VUs  0m27.0s/5m0s  80.00 iters/s
+peak_redteam_mixed_storm • [   0% ] waiting      4m33.0s      
+
+running (00m28.0s), 120/180 VUs, 876 complete and 0 interrupted iterations
+nominal_smev_stream        [   9% ] 120/120 VUs  0m28.0s/5m0s  80.00 iters/s
+peak_redteam_mixed_storm • [   0% ] waiting      4m32.0s      
+
+running (00m29.0s), 120/180 VUs, 918 complete and 0 interrupted iterations
+nominal_smev_stream        [  10% ] 120/120 VUs  0m29.0s/5m0s  80.00 iters/s
+peak_redteam_mixed_storm • [   0% ] waiting      4m31.0s      
+
+running (00m30.0s), 120/180 VUs, 939 complete and 0 interrupted iterations
+nominal_smev_stream        [  10% ] 120/120 VUs  0m30.0s/5m0s  80.00 iters/s
+peak_redteam_mixed_storm • [   0% ] waiting      4m30.0s      
+
+running (00m31.0s), 120/180 VUs, 981 complete and 0 interrupted iterations
+nominal_smev_stream        [  10% ] 120/120 VUs  0m31.0s/5m0s  80.00 iters/s
+peak_redteam_mixed_storm • [   0% ] waiting      4m29.0s      
+
+running (00m32.0s), 120/180 VUs, 1003 complete and 0 interrupted iterations
+nominal_smev_stream        [  11% ] 120/120 VUs  0m32.0s/5m0s  80.00 iters/s
+peak_redteam_mixed_storm • [   0% ] waiting      4m28.0s      
+
+running (00m33.0s), 120/180 VUs, 1003 complete and 0 interrupted iterations
+nominal_smev_stream        [  11% ] 120/120 VUs  0m33.0s/5m0s  80.00 iters/s
+peak_redteam_mixed_storm • [   0% ] waiting      4m27.0s      
+
+running (00m34.0s), 120/180 VUs, 1007 complete and 0 interrupted iterations
+nominal_smev_stream        [  11% ] 120/120 VUs  0m34.0s/5m0s  80.00 iters/s
+peak_redteam_mixed_storm • [   0% ] waiting      4m26.0s      
+
+running (00m35.0s), 119/180 VUs, 1049 complete and 0 interrupted iterations
+nominal_smev_stream        [  12% ] 119/120 VUs  0m35.0s/5m0s  80.00 iters/s
+peak_redteam_mixed_storm • [   0% ] waiting      4m25.0s      
+
+running (00m36.0s), 120/180 VUs, 1094 complete and 0 interrupted iterations
+nominal_smev_stream        [  12% ] 120/120 VUs  0m36.0s/5m0s  80.00 iters/s
+peak_redteam_mixed_storm • [   0% ] waiting      4m24.0s      
+
+running (00m37.0s), 103/180 VUs, 1162 complete and 0 interrupted iterations
+nominal_smev_stream        [  12% ] 103/120 VUs  0m37.0s/5m0s  80.00 iters/s
+peak_redteam_mixed_storm • [   0% ] waiting      4m23.0s      
+
+running (00m38.0s), 120/180 VUs, 1191 complete and 0 interrupted iterations
+nominal_smev_stream        [  13% ] 120/120 VUs  0m38.0s/5m0s  80.00 iters/s
+peak_redteam_mixed_storm • [   0% ] waiting      4m22.0s      
+
+running (00m39.0s), 120/180 VUs, 1217 complete and 0 interrupted iterations
+nominal_smev_stream        [  13% ] 120/120 VUs  0m39.0s/5m0s  80.00 iters/s
+peak_redteam_mixed_storm • [   0% ] waiting      4m21.0s      
+
+running (00m40.0s), 120/180 VUs, 1246 complete and 0 interrupted iterations
+nominal_smev_stream        [  13% ] 120/120 VUs  0m40.0s/5m0s  80.00 iters/s
+peak_redteam_mixed_storm • [   0% ] waiting      4m20.0s      
+
+running (00m41.0s), 120/180 VUs, 1262 complete and 0 interrupted iterations
+nominal_smev_stream        [  14% ] 120/120 VUs  0m41.0s/5m0s  80.00 iters/s
+peak_redteam_mixed_storm • [   0% ] waiting      4m19.0s      
+
+running (00m42.0s), 120/180 VUs, 1275 complete and 0 interrupted iterations
+nominal_smev_stream        [  14% ] 120/120 VUs  0m42.0s/5m0s  80.00 iters/s
+peak_redteam_mixed_storm • [   0% ] waiting      4m18.0s      
+
+running (00m43.0s), 120/180 VUs, 1276 complete and 0 interrupted iterations
+nominal_smev_stream        [  14% ] 120/120 VUs  0m43.0s/5m0s  80.00 iters/s
+peak_redteam_mixed_storm • [   0% ] waiting      4m17.0s      
+
+running (00m44.0s), 120/180 VUs, 1276 complete and 0 interrupted iterations
+nominal_smev_stream        [  15% ] 120/120 VUs  0m44.0s/5m0s  80.00 iters/s
+peak_redteam_mixed_storm • [   0% ] waiting      4m16.0s      
+
+running (00m45.0s), 111/180 VUs, 1344 complete and 0 interrupted iterations
+nominal_smev_stream        [  15% ] 111/120 VUs  0m45.0s/5m0s  80.00 iters/s
+peak_redteam_mixed_storm • [   0% ] waiting      4m15.0s      
+
+running (00m46.0s), 112/180 VUs, 1422 complete and 0 interrupted iterations
+nominal_smev_stream        [  15% ] 112/120 VUs  0m46.0s/5m0s  80.00 iters/s
+peak_redteam_mixed_storm • [   0% ] waiting      4m14.0s      
+
+running (00m47.0s), 120/180 VUs, 1445 complete and 0 interrupted iterations
+nominal_smev_stream        [  16% ] 120/120 VUs  0m47.0s/5m0s  80.00 iters/s
+peak_redteam_mixed_storm • [   0% ] waiting      4m13.0s      
+
+running (00m48.0s), 119/180 VUs, 1473 complete and 0 interrupted iterations
+nominal_smev_stream        [  16% ] 119/120 VUs  0m48.0s/5m0s  80.00 iters/s
+peak_redteam_mixed_storm • [   0% ] waiting      4m12.0s      
+
+running (00m49.0s), 118/180 VUs, 1510 complete and 0 interrupted iterations
+nominal_smev_stream        [  16% ] 119/120 VUs  0m49.0s/5m0s  80.00 iters/s
+peak_redteam_mixed_storm • [   0% ] waiting      4m11.0s      
+
+running (00m50.0s), 117/180 VUs, 1542 complete and 0 interrupted iterations
+nominal_smev_stream        [  17% ] 117/120 VUs  0m50.0s/5m0s  80.00 iters/s
+peak_redteam_mixed_storm • [   0% ] waiting      4m10.0s      
+
+running (00m51.0s), 120/180 VUs, 1560 complete and 0 interrupted iterations
+nominal_smev_stream        [  17% ] 120/120 VUs  0m51.0s/5m0s  80.00 iters/s
+peak_redteam_mixed_storm • [   0% ] waiting      4m09.0s      
+
+running (00m52.0s), 118/180 VUs, 1576 complete and 0 interrupted iterations
+nominal_smev_stream        [  17% ] 118/120 VUs  0m52.0s/5m0s  80.00 iters/s
+peak_redteam_mixed_storm • [   0% ] waiting      4m08.0s      
+
+running (00m53.0s), 119/180 VUs, 1602 complete and 0 interrupted iterations
+nominal_smev_stream        [  18% ] 119/120 VUs  0m53.0s/5m0s  80.00 iters/s
+peak_redteam_mixed_storm • [   0% ] waiting      4m07.0s      
+
+running (00m54.0s), 120/180 VUs, 1641 complete and 0 interrupted iterations
+nominal_smev_stream        [  18% ] 120/120 VUs  0m54.0s/5m0s  80.00 iters/s
+peak_redteam_mixed_storm • [   0% ] waiting      4m06.0s      
+
+running (00m55.0s), 104/180 VUs, 1694 complete and 0 interrupted iterations
+nominal_smev_stream        [  18% ] 104/120 VUs  0m55.0s/5m0s  80.00 iters/s
+peak_redteam_mixed_storm • [   0% ] waiting      4m05.0s      
+
+running (00m56.0s), 119/180 VUs, 1739 complete and 0 interrupted iterations
+nominal_smev_stream        [  19% ] 119/120 VUs  0m56.0s/5m0s  80.00 iters/s
+peak_redteam_mixed_storm • [   0% ] waiting      4m04.0s      
+
+running (00m57.0s), 120/180 VUs, 1759 complete and 0 interrupted iterations
+nominal_smev_stream        [  19% ] 120/120 VUs  0m57.0s/5m0s  80.00 iters/s
+peak_redteam_mixed_storm • [   0% ] waiting      4m03.0s      
+
+running (00m58.0s), 120/180 VUs, 1772 complete and 0 interrupted iterations
+nominal_smev_stream        [  19% ] 120/120 VUs  0m58.0s/5m0s  80.00 iters/s
+peak_redteam_mixed_storm • [   0% ] waiting      4m02.0s      
+
+running (00m59.0s), 120/180 VUs, 1773 complete and 0 interrupted iterations
+nominal_smev_stream        [  20% ] 120/120 VUs  0m59.0s/5m0s  80.00 iters/s
+peak_redteam_mixed_storm • [   0% ] waiting      4m01.0s      
+
+running (01m00.0s), 120/180 VUs, 1790 complete and 0 interrupted iterations
+nominal_smev_stream        [  20% ] 120/120 VUs  1m00.0s/5m0s  80.00 iters/s
+peak_redteam_mixed_storm • [   0% ] waiting      4m00.0s      
+
+running (01m01.0s), 120/180 VUs, 1827 complete and 0 interrupted iterations
+nominal_smev_stream        [  20% ] 120/120 VUs  1m01.0s/5m0s  80.00 iters/s
+peak_redteam_mixed_storm • [   0% ] waiting      3m59.0s      
+
+running (01m02.0s), 116/180 VUs, 1858 complete and 0 interrupted iterations
+nominal_smev_stream        [  21% ] 116/120 VUs  1m02.0s/5m0s  80.00 iters/s
+peak_redteam_mixed_storm • [   0% ] waiting      3m58.0s      
+
+running (01m03.0s), 114/180 VUs, 1940 complete and 0 interrupted iterations
+nominal_smev_stream        [  21% ] 115/120 VUs  1m03.0s/5m0s  80.00 iters/s
+peak_redteam_mixed_storm • [   0% ] waiting      3m57.0s      
+
+running (01m04.0s), 120/180 VUs, 1966 complete and 0 interrupted iterations
+nominal_smev_stream        [  21% ] 120/120 VUs  1m04.0s/5m0s  80.00 iters/s
+peak_redteam_mixed_storm • [   0% ] waiting      3m56.0s      
+
+running (01m05.0s), 119/180 VUs, 1992 complete and 0 interrupted iterations
+nominal_smev_stream        [  22% ] 119/120 VUs  1m05.0s/5m0s  80.00 iters/s
+peak_redteam_mixed_storm • [   0% ] waiting      3m55.0s      
+
+running (01m06.0s), 120/180 VUs, 2007 complete and 0 interrupted iterations
+nominal_smev_stream        [  22% ] 120/120 VUs  1m06.0s/5m0s  80.00 iters/s
+peak_redteam_mixed_storm • [   0% ] waiting      3m54.0s      
+
+running (01m07.0s), 120/180 VUs, 2039 complete and 0 interrupted iterations
+nominal_smev_stream        [  22% ] 120/120 VUs  1m07.0s/5m0s  80.00 iters/s
+peak_redteam_mixed_storm • [   0% ] waiting      3m53.0s      
+
+running (01m08.0s), 120/180 VUs, 2042 complete and 0 interrupted iterations
+nominal_smev_stream        [  23% ] 120/120 VUs  1m08.0s/5m0s  80.00 iters/s
+peak_redteam_mixed_storm • [   0% ] waiting      3m52.0s      
+
+running (01m09.0s), 120/180 VUs, 2042 complete and 0 interrupted iterations
+nominal_smev_stream        [  23% ] 120/120 VUs  1m09.0s/5m0s  80.00 iters/s
+peak_redteam_mixed_storm • [   0% ] waiting      3m51.0s      
+
+running (01m10.0s), 101/180 VUs, 2091 complete and 0 interrupted iterations
+nominal_smev_stream        [  23% ] 101/120 VUs  1m10.0s/5m0s  80.00 iters/s
+peak_redteam_mixed_storm • [   0% ] waiting      3m50.0s      
+
+running (01m11.0s), 100/180 VUs, 2169 complete and 0 interrupted iterations
+nominal_smev_stream        [  24% ] 100/120 VUs  1m11.0s/5m0s  80.00 iters/s
+peak_redteam_mixed_storm • [   0% ] waiting      3m49.0s      
+
+running (01m12.0s), 120/180 VUs, 2205 complete and 0 interrupted iterations
+nominal_smev_stream        [  24% ] 120/120 VUs  1m12.0s/5m0s  80.00 iters/s
+peak_redteam_mixed_storm • [   0% ] waiting      3m48.0s      
+
+running (01m13.0s), 115/180 VUs, 2250 complete and 0 interrupted iterations
+nominal_smev_stream        [  24% ] 115/120 VUs  1m13.0s/5m0s  80.00 iters/s
+peak_redteam_mixed_storm • [   0% ] waiting      3m47.0s      
+
+running (01m14.0s), 120/180 VUs, 2284 complete and 0 interrupted iterations
+nominal_smev_stream        [  25% ] 120/120 VUs  1m14.0s/5m0s  80.00 iters/s
+peak_redteam_mixed_storm • [   0% ] waiting      3m46.0s      
+
+running (01m15.0s), 120/180 VUs, 2285 complete and 0 interrupted iterations
+nominal_smev_stream        [  25% ] 120/120 VUs  1m15.0s/5m0s  80.00 iters/s
+peak_redteam_mixed_storm • [   0% ] waiting      3m45.0s      
+
+running (01m16.0s), 120/180 VUs, 2285 complete and 0 interrupted iterations
+nominal_smev_stream        [  25% ] 120/120 VUs  1m16.0s/5m0s  80.00 iters/s
+peak_redteam_mixed_storm • [   0% ] waiting      3m44.0s      
+
+running (01m17.0s), 102/180 VUs, 2327 complete and 0 interrupted iterations
+nominal_smev_stream        [  26% ] 102/120 VUs  1m17.0s/5m0s  80.00 iters/s
+peak_redteam_mixed_storm • [   0% ] waiting      3m43.0s      
+
+running (01m18.0s), 110/180 VUs, 2400 complete and 0 interrupted iterations
+nominal_smev_stream        [  26% ] 110/120 VUs  1m18.0s/5m0s  80.00 iters/s
+peak_redteam_mixed_storm • [   0% ] waiting      3m42.0s      
+
+running (01m19.0s), 120/180 VUs, 2442 complete and 0 interrupted iterations
+nominal_smev_stream        [  26% ] 120/120 VUs  1m19.0s/5m0s  80.00 iters/s
+peak_redteam_mixed_storm • [   0% ] waiting      3m41.0s      
+
+running (01m20.0s), 120/180 VUs, 2462 complete and 0 interrupted iterations
+nominal_smev_stream        [  27% ] 120/120 VUs  1m20.0s/5m0s  80.00 iters/s
+peak_redteam_mixed_storm • [   0% ] waiting      3m40.0s      
+
+running (01m21.0s), 120/180 VUs, 2479 complete and 0 interrupted iterations
+nominal_smev_stream        [  27% ] 120/120 VUs  1m21.0s/5m0s  80.00 iters/s
+peak_redteam_mixed_storm • [   0% ] waiting      3m39.0s      
+
+running (01m22.0s), 120/180 VUs, 2479 complete and 0 interrupted iterations
+nominal_smev_stream        [  27% ] 120/120 VUs  1m22.0s/5m0s  80.00 iters/s
+peak_redteam_mixed_storm • [   0% ] waiting      3m38.0s      
+
+running (01m23.0s), 118/180 VUs, 2483 complete and 0 interrupted iterations
+nominal_smev_stream        [  28% ] 118/120 VUs  1m23.0s/5m0s  80.00 iters/s
+peak_redteam_mixed_storm • [   0% ] waiting      3m37.0s      
+
+running (01m24.0s), 114/180 VUs, 2504 complete and 0 interrupted iterations
+nominal_smev_stream        [  28% ] 114/120 VUs  1m24.0s/5m0s  80.00 iters/s
+peak_redteam_mixed_storm • [   0% ] waiting      3m36.0s      
+
+running (01m25.0s), 081/180 VUs, 2617 complete and 0 interrupted iterations
+nominal_smev_stream        [  28% ] 081/120 VUs  1m25.0s/5m0s  80.00 iters/s
+peak_redteam_mixed_storm • [   0% ] waiting      3m35.0s      
+
+running (01m26.0s), 120/180 VUs, 2652 complete and 0 interrupted iterations
+nominal_smev_stream        [  29% ] 120/120 VUs  1m26.0s/5m0s  80.00 iters/s
+peak_redteam_mixed_storm • [   0% ] waiting      3m34.0s      
+
+running (01m27.0s), 120/180 VUs, 2667 complete and 0 interrupted iterations
+nominal_smev_stream        [  29% ] 120/120 VUs  1m27.0s/5m0s  80.00 iters/s
+peak_redteam_mixed_storm • [   0% ] waiting      3m33.0s      
+
+running (01m28.0s), 120/180 VUs, 2673 complete and 0 interrupted iterations
+nominal_smev_stream        [  29% ] 120/120 VUs  1m28.0s/5m0s  80.00 iters/s
+peak_redteam_mixed_storm • [   0% ] waiting      3m32.0s      
+
+running (01m29.0s), 120/180 VUs, 2673 complete and 0 interrupted iterations
+nominal_smev_stream        [  30% ] 120/120 VUs  1m29.0s/5m0s  80.00 iters/s
+peak_redteam_mixed_storm • [   0% ] waiting      3m31.0s      
+
+running (01m30.0s), 120/180 VUs, 2673 complete and 0 interrupted iterations
+nominal_smev_stream        [  30% ] 120/120 VUs  1m30.0s/5m0s  80.00 iters/s
+peak_redteam_mixed_storm • [   0% ] waiting      3m30.0s      
+
+running (01m31.0s), 094/180 VUs, 2738 complete and 0 interrupted iterations
+nominal_smev_stream        [  30% ] 094/120 VUs  1m31.0s/5m0s  80.00 iters/s
+peak_redteam_mixed_storm • [   0% ] waiting      3m29.0s      
+
+running (01m32.0s), 100/180 VUs, 2808 complete and 0 interrupted iterations
+nominal_smev_stream        [  31% ] 100/120 VUs  1m32.0s/5m0s  80.00 iters/s
+peak_redteam_mixed_storm • [   0% ] waiting      3m28.0s      
+
+running (01m33.0s), 114/180 VUs, 2873 complete and 0 interrupted iterations
+nominal_smev_stream        [  31% ] 114/120 VUs  1m33.0s/5m0s  80.00 iters/s
+peak_redteam_mixed_storm • [   0% ] waiting      3m27.0s      
+
+running (01m34.0s), 120/180 VUs, 2896 complete and 0 interrupted iterations
+nominal_smev_stream        [  31% ] 120/120 VUs  1m34.0s/5m0s  80.00 iters/s
+peak_redteam_mixed_storm • [   0% ] waiting      3m26.0s      
+
+running (01m35.0s), 120/180 VUs, 2897 complete and 0 interrupted iterations
+nominal_smev_stream        [  32% ] 120/120 VUs  1m35.0s/5m0s  80.00 iters/s
+peak_redteam_mixed_storm • [   0% ] waiting      3m25.0s      
+
+running (01m36.0s), 120/180 VUs, 2902 complete and 0 interrupted iterations
+nominal_smev_stream        [  32% ] 120/120 VUs  1m36.0s/5m0s  80.00 iters/s
+peak_redteam_mixed_storm • [   0% ] waiting      3m24.0s      
+
+running (01m37.0s), 120/180 VUs, 2902 complete and 0 interrupted iterations
+nominal_smev_stream        [  32% ] 120/120 VUs  1m37.0s/5m0s  80.00 iters/s
+peak_redteam_mixed_storm • [   0% ] waiting      3m23.0s      
+
+running (01m38.0s), 110/180 VUs, 2946 complete and 0 interrupted iterations
+nominal_smev_stream        [  33% ] 110/120 VUs  1m38.0s/5m0s  80.00 iters/s
+peak_redteam_mixed_storm • [   0% ] waiting      3m22.0s      
+
+running (01m39.0s), 116/180 VUs, 2977 complete and 0 interrupted iterations
+nominal_smev_stream        [  33% ] 116/120 VUs  1m39.0s/5m0s  80.00 iters/s
+peak_redteam_mixed_storm • [   0% ] waiting      3m21.0s      
+
+running (01m40.0s), 112/180 VUs, 3061 complete and 0 interrupted iterations
+nominal_smev_stream        [  33% ] 112/120 VUs  1m40.0s/5m0s  80.00 iters/s
+peak_redteam_mixed_storm • [   0% ] waiting      3m20.0s      
+
+running (01m41.0s), 119/180 VUs, 3086 complete and 0 interrupted iterations
+nominal_smev_stream        [  34% ] 119/120 VUs  1m41.0s/5m0s  80.00 iters/s
+peak_redteam_mixed_storm • [   0% ] waiting      3m19.0s      
+
+running (01m42.0s), 120/180 VUs, 3088 complete and 0 interrupted iterations
+nominal_smev_stream        [  34% ] 120/120 VUs  1m42.0s/5m0s  80.00 iters/s
+peak_redteam_mixed_storm • [   0% ] waiting      3m18.0s      
+
+running (01m43.0s), 120/180 VUs, 3108 complete and 0 interrupted iterations
+nominal_smev_stream        [  34% ] 120/120 VUs  1m43.0s/5m0s  80.00 iters/s
+peak_redteam_mixed_storm • [   0% ] waiting      3m17.0s      
+
+running (01m44.0s), 120/180 VUs, 3108 complete and 0 interrupted iterations
+nominal_smev_stream        [  35% ] 120/120 VUs  1m44.0s/5m0s  80.00 iters/s
+peak_redteam_mixed_storm • [   0% ] waiting      3m16.0s      
+
+running (01m45.0s), 120/180 VUs, 3108 complete and 0 interrupted iterations
+nominal_smev_stream        [  35% ] 120/120 VUs  1m45.0s/5m0s  80.00 iters/s
+peak_redteam_mixed_storm • [   0% ] waiting      3m15.0s      
+
+running (01m46.0s), 116/180 VUs, 3184 complete and 0 interrupted iterations
+nominal_smev_stream        [  35% ] 116/120 VUs  1m46.0s/5m0s  80.00 iters/s
+peak_redteam_mixed_storm • [   0% ] waiting      3m14.0s      
+
+running (01m47.0s), 088/180 VUs, 3276 complete and 0 interrupted iterations
+nominal_smev_stream        [  36% ] 088/120 VUs  1m47.0s/5m0s  80.00 iters/s
+peak_redteam_mixed_storm • [   0% ] waiting      3m13.0s      
+
+running (01m48.0s), 119/180 VUs, 3303 complete and 0 interrupted iterations
+nominal_smev_stream        [  36% ] 119/120 VUs  1m48.0s/5m0s  80.00 iters/s
+peak_redteam_mixed_storm • [   0% ] waiting      3m12.0s      
+
+running (01m49.0s), 120/180 VUs, 3326 complete and 0 interrupted iterations
+nominal_smev_stream        [  36% ] 120/120 VUs  1m49.0s/5m0s  80.00 iters/s
+peak_redteam_mixed_storm • [   0% ] waiting      3m11.0s      
+
+running (01m50.0s), 120/180 VUs, 3339 complete and 0 interrupted iterations
+nominal_smev_stream        [  37% ] 120/120 VUs  1m50.0s/5m0s  80.00 iters/s
+peak_redteam_mixed_storm • [   0% ] waiting      3m10.0s      
+
+running (01m51.0s), 120/180 VUs, 3350 complete and 0 interrupted iterations
+nominal_smev_stream        [  37% ] 120/120 VUs  1m51.0s/5m0s  80.00 iters/s
+peak_redteam_mixed_storm • [   0% ] waiting      3m09.0s      
+
+running (01m52.0s), 120/180 VUs, 3350 complete and 0 interrupted iterations
+nominal_smev_stream        [  37% ] 120/120 VUs  1m52.0s/5m0s  80.00 iters/s
+peak_redteam_mixed_storm • [   0% ] waiting      3m08.0s      
+
+running (01m53.0s), 107/180 VUs, 3406 complete and 0 interrupted iterations
+nominal_smev_stream        [  38% ] 107/120 VUs  1m53.0s/5m0s  80.00 iters/s
+peak_redteam_mixed_storm • [   0% ] waiting      3m07.0s      
+
+running (01m54.0s), 108/180 VUs, 3461 complete and 0 interrupted iterations
+nominal_smev_stream        [  38% ] 108/120 VUs  1m54.0s/5m0s  80.00 iters/s
+peak_redteam_mixed_storm • [   0% ] waiting      3m06.0s      
+
+running (01m55.0s), 120/180 VUs, 3518 complete and 0 interrupted iterations
+nominal_smev_stream        [  38% ] 120/120 VUs  1m55.0s/5m0s  80.00 iters/s
+peak_redteam_mixed_storm • [   0% ] waiting      3m05.0s      
+
+running (01m56.0s), 120/180 VUs, 3537 complete and 0 interrupted iterations
+nominal_smev_stream        [  39% ] 120/120 VUs  1m56.0s/5m0s  80.00 iters/s
+peak_redteam_mixed_storm • [   0% ] waiting      3m04.0s      
+
+running (01m57.0s), 120/180 VUs, 3537 complete and 0 interrupted iterations
+nominal_smev_stream        [  39% ] 120/120 VUs  1m57.0s/5m0s  80.00 iters/s
+peak_redteam_mixed_storm • [   0% ] waiting      3m03.0s      
+
+running (01m58.0s), 120/180 VUs, 3537 complete and 0 interrupted iterations
+nominal_smev_stream        [  39% ] 120/120 VUs  1m58.0s/5m0s  80.00 iters/s
+peak_redteam_mixed_storm • [   0% ] waiting      3m02.0s      
+
+running (01m59.0s), 120/180 VUs, 3547 complete and 0 interrupted iterations
+nominal_smev_stream        [  40% ] 120/120 VUs  1m59.0s/5m0s  80.00 iters/s
+peak_redteam_mixed_storm • [   0% ] waiting      3m01.0s      
+
+running (02m00.0s), 111/180 VUs, 3572 complete and 0 interrupted iterations
+nominal_smev_stream        [  40% ] 111/120 VUs  2m00.0s/5m0s  80.00 iters/s
+peak_redteam_mixed_storm • [   0% ] waiting      3m00.0s      
+
+running (02m01.0s), 102/180 VUs, 3661 complete and 0 interrupted iterations
+nominal_smev_stream        [  40% ] 102/120 VUs  2m01.0s/5m0s  80.00 iters/s
+peak_redteam_mixed_storm • [   0% ] waiting      2m59.0s      
+
+running (02m02.0s), 119/180 VUs, 3687 complete and 0 interrupted iterations
+nominal_smev_stream        [  41% ] 119/120 VUs  2m02.0s/5m0s  80.00 iters/s
+peak_redteam_mixed_storm • [   0% ] waiting      2m58.0s      
+
+running (02m03.0s), 120/180 VUs, 3748 complete and 0 interrupted iterations
+nominal_smev_stream        [  41% ] 120/120 VUs  2m03.0s/5m0s  80.00 iters/s
+peak_redteam_mixed_storm • [   0% ] waiting      2m57.0s      
+
+running (02m04.0s), 120/180 VUs, 3768 complete and 0 interrupted iterations
+nominal_smev_stream        [  41% ] 120/120 VUs  2m04.0s/5m0s  80.00 iters/s
+peak_redteam_mixed_storm • [   0% ] waiting      2m56.0s      
+
+running (02m05.0s), 118/180 VUs, 3784 complete and 0 interrupted iterations
+nominal_smev_stream        [  42% ] 118/120 VUs  2m05.0s/5m0s  80.00 iters/s
+peak_redteam_mixed_storm • [   0% ] waiting      2m55.0s      
+
+running (02m06.0s), 120/180 VUs, 3795 complete and 0 interrupted iterations
+nominal_smev_stream        [  42% ] 120/120 VUs  2m06.0s/5m0s  80.00 iters/s
+peak_redteam_mixed_storm • [   0% ] waiting      2m54.0s      
+
+running (02m07.0s), 120/180 VUs, 3803 complete and 0 interrupted iterations
+nominal_smev_stream        [  42% ] 120/120 VUs  2m07.0s/5m0s  80.00 iters/s
+peak_redteam_mixed_storm • [   0% ] waiting      2m53.0s      
+
+running (02m08.0s), 120/180 VUs, 3838 complete and 0 interrupted iterations
+nominal_smev_stream        [  43% ] 120/120 VUs  2m08.0s/5m0s  80.00 iters/s
+peak_redteam_mixed_storm • [   0% ] waiting      2m52.0s      
+
+running (02m09.0s), 090/180 VUs, 3937 complete and 0 interrupted iterations
+nominal_smev_stream        [  43% ] 090/120 VUs  2m09.0s/5m0s  80.00 iters/s
+peak_redteam_mixed_storm • [   0% ] waiting      2m51.0s      
+
+running (02m10.0s), 120/180 VUs, 3963 complete and 0 interrupted iterations
+nominal_smev_stream        [  43% ] 120/120 VUs  2m10.0s/5m0s  80.00 iters/s
+peak_redteam_mixed_storm • [   0% ] waiting      2m50.0s      
+
+running (02m11.0s), 120/180 VUs, 3971 complete and 0 interrupted iterations
+nominal_smev_stream        [  44% ] 120/120 VUs  2m11.0s/5m0s  80.00 iters/s
+peak_redteam_mixed_storm • [   0% ] waiting      2m49.0s      
+
+running (02m12.0s), 120/180 VUs, 3995 complete and 0 interrupted iterations
+nominal_smev_stream        [  44% ] 120/120 VUs  2m12.0s/5m0s  80.00 iters/s
+peak_redteam_mixed_storm • [   0% ] waiting      2m48.0s      
+
+running (02m13.0s), 120/180 VUs, 4024 complete and 0 interrupted iterations
+nominal_smev_stream        [  44% ] 120/120 VUs  2m13.0s/5m0s  80.00 iters/s
+peak_redteam_mixed_storm • [   0% ] waiting      2m47.0s      
+
+running (02m14.0s), 118/180 VUs, 4028 complete and 0 interrupted iterations
+nominal_smev_stream        [  45% ] 118/120 VUs  2m14.0s/5m0s  80.00 iters/s
+peak_redteam_mixed_storm • [   0% ] waiting      2m46.0s      
+
+running (02m15.0s), 119/180 VUs, 4068 complete and 0 interrupted iterations
+nominal_smev_stream        [  45% ] 119/120 VUs  2m15.0s/5m0s  80.00 iters/s
+peak_redteam_mixed_storm • [   0% ] waiting      2m45.0s      
+
+running (02m16.0s), 114/180 VUs, 4105 complete and 0 interrupted iterations
+nominal_smev_stream        [  45% ] 114/120 VUs  2m16.0s/5m0s  80.00 iters/s
+peak_redteam_mixed_storm • [   0% ] waiting      2m44.0s      
+
+running (02m17.0s), 119/180 VUs, 4161 complete and 0 interrupted iterations
+nominal_smev_stream        [  46% ] 119/120 VUs  2m17.0s/5m0s  80.00 iters/s
+peak_redteam_mixed_storm • [   0% ] waiting      2m43.0s      
+
+running (02m18.0s), 120/180 VUs, 4185 complete and 0 interrupted iterations
+nominal_smev_stream        [  46% ] 120/120 VUs  2m18.0s/5m0s  80.00 iters/s
+peak_redteam_mixed_storm • [   0% ] waiting      2m42.0s      
+
+running (02m19.0s), 120/180 VUs, 4185 complete and 0 interrupted iterations
+nominal_smev_stream        [  46% ] 120/120 VUs  2m19.0s/5m0s  80.00 iters/s
+peak_redteam_mixed_storm • [   0% ] waiting      2m41.0s      
+
+running (02m20.0s), 119/180 VUs, 4213 complete and 0 interrupted iterations
+nominal_smev_stream        [  47% ] 119/120 VUs  2m20.0s/5m0s  80.00 iters/s
+peak_redteam_mixed_storm • [   0% ] waiting      2m40.0s      
+
+running (02m21.0s), 120/180 VUs, 4231 complete and 0 interrupted iterations
+nominal_smev_stream        [  47% ] 120/120 VUs  2m21.0s/5m0s  80.00 iters/s
+peak_redteam_mixed_storm • [   0% ] waiting      2m39.0s      
+
+running (02m22.0s), 117/180 VUs, 4282 complete and 0 interrupted iterations
+nominal_smev_stream        [  47% ] 117/120 VUs  2m22.0s/5m0s  80.00 iters/s
+peak_redteam_mixed_storm • [   0% ] waiting      2m38.0s      
+
+running (02m23.0s), 120/180 VUs, 4327 complete and 0 interrupted iterations
+nominal_smev_stream        [  48% ] 120/120 VUs  2m23.0s/5m0s  80.00 iters/s
+peak_redteam_mixed_storm • [   0% ] waiting      2m37.0s      
+
+running (02m24.0s), 113/180 VUs, 4360 complete and 0 interrupted iterations
+nominal_smev_stream        [  48% ] 113/120 VUs  2m24.0s/5m0s  80.00 iters/s
+peak_redteam_mixed_storm • [   0% ] waiting      2m36.0s      
+
+running (02m25.0s), 119/180 VUs, 4423 complete and 0 interrupted iterations
+nominal_smev_stream        [  48% ] 119/120 VUs  2m25.0s/5m0s  80.00 iters/s
+peak_redteam_mixed_storm • [   0% ] waiting      2m35.0s      
+
+running (02m26.0s), 120/180 VUs, 4439 complete and 0 interrupted iterations
+nominal_smev_stream        [  49% ] 120/120 VUs  2m26.0s/5m0s  80.00 iters/s
+peak_redteam_mixed_storm • [   0% ] waiting      2m34.0s      
+
+running (02m27.0s), 120/180 VUs, 4445 complete and 0 interrupted iterations
+nominal_smev_stream        [  49% ] 120/120 VUs  2m27.0s/5m0s  80.00 iters/s
+peak_redteam_mixed_storm • [   0% ] waiting      2m33.0s      
+
+running (02m28.0s), 120/180 VUs, 4445 complete and 0 interrupted iterations
+nominal_smev_stream        [  49% ] 120/120 VUs  2m28.0s/5m0s  80.00 iters/s
+peak_redteam_mixed_storm • [   0% ] waiting      2m32.0s      
+
+running (02m29.0s), 120/180 VUs, 4445 complete and 0 interrupted iterations
+nominal_smev_stream        [  50% ] 120/120 VUs  2m29.0s/5m0s  80.00 iters/s
+peak_redteam_mixed_storm • [   0% ] waiting      2m31.0s      
+
+running (02m30.0s), 102/180 VUs, 4511 complete and 0 interrupted iterations
+nominal_smev_stream        [  50% ] 102/120 VUs  2m30.0s/5m0s  80.00 iters/s
+peak_redteam_mixed_storm • [   0% ] waiting      2m30.0s      
+
+running (02m31.0s), 098/180 VUs, 4586 complete and 0 interrupted iterations
+nominal_smev_stream        [  50% ] 098/120 VUs  2m31.0s/5m0s  80.00 iters/s
+peak_redteam_mixed_storm • [   0% ] waiting      2m29.0s      
+
+running (02m32.0s), 120/180 VUs, 4619 complete and 0 interrupted iterations
+nominal_smev_stream        [  51% ] 120/120 VUs  2m32.0s/5m0s  80.00 iters/s
+peak_redteam_mixed_storm • [   0% ] waiting      2m28.0s      
+
+running (02m33.0s), 120/180 VUs, 4629 complete and 0 interrupted iterations
+nominal_smev_stream        [  51% ] 120/120 VUs  2m33.0s/5m0s  80.00 iters/s
+peak_redteam_mixed_storm • [   0% ] waiting      2m27.0s      
+
+running (02m34.0s), 120/180 VUs, 4629 complete and 0 interrupted iterations
+nominal_smev_stream        [  51% ] 120/120 VUs  2m34.0s/5m0s  80.00 iters/s
+peak_redteam_mixed_storm • [   0% ] waiting      2m26.0s      
+
+running (02m35.0s), 117/180 VUs, 4638 complete and 0 interrupted iterations
+nominal_smev_stream        [  52% ] 117/120 VUs  2m35.0s/5m0s  80.00 iters/s
+peak_redteam_mixed_storm • [   0% ] waiting      2m25.0s      
+
+running (02m36.0s), 120/180 VUs, 4644 complete and 0 interrupted iterations
+nominal_smev_stream        [  52% ] 120/120 VUs  2m36.0s/5m0s  80.00 iters/s
+peak_redteam_mixed_storm • [   0% ] waiting      2m24.0s      
+
+running (02m37.0s), 112/180 VUs, 4708 complete and 0 interrupted iterations
+nominal_smev_stream        [  52% ] 113/120 VUs  2m37.0s/5m0s  80.00 iters/s
+peak_redteam_mixed_storm • [   0% ] waiting      2m23.0s      
+
+running (02m38.0s), 107/180 VUs, 4784 complete and 0 interrupted iterations
+nominal_smev_stream        [  53% ] 107/120 VUs  2m38.0s/5m0s  80.00 iters/s
+peak_redteam_mixed_storm • [   0% ] waiting      2m22.0s      
+
+running (02m39.0s), 120/180 VUs, 4809 complete and 0 interrupted iterations
+nominal_smev_stream        [  53% ] 120/120 VUs  2m39.0s/5m0s  80.00 iters/s
+peak_redteam_mixed_storm • [   0% ] waiting      2m21.0s      
+
+running (02m40.0s), 120/180 VUs, 4828 complete and 0 interrupted iterations
+nominal_smev_stream        [  53% ] 120/120 VUs  2m40.0s/5m0s  80.00 iters/s
+peak_redteam_mixed_storm • [   0% ] waiting      2m20.0s      
+
+running (02m41.0s), 120/180 VUs, 4834 complete and 0 interrupted iterations
+nominal_smev_stream        [  54% ] 119/120 VUs  2m41.0s/5m0s  80.00 iters/s
+peak_redteam_mixed_storm • [   0% ] waiting      2m19.0s      
+
+running (02m42.0s), 118/180 VUs, 4844 complete and 0 interrupted iterations
+nominal_smev_stream        [  54% ] 118/120 VUs  2m42.0s/5m0s  80.00 iters/s
+peak_redteam_mixed_storm • [   0% ] waiting      2m18.0s      
+
+running (02m43.0s), 120/180 VUs, 4854 complete and 0 interrupted iterations
+nominal_smev_stream        [  54% ] 120/120 VUs  2m43.0s/5m0s  80.00 iters/s
+peak_redteam_mixed_storm • [   0% ] waiting      2m17.0s      
+
+running (02m44.0s), 120/180 VUs, 4905 complete and 0 interrupted iterations
+nominal_smev_stream        [  55% ] 120/120 VUs  2m44.0s/5m0s  80.00 iters/s
+peak_redteam_mixed_storm • [   0% ] waiting      2m16.0s      
+
+running (02m45.0s), 120/180 VUs, 4976 complete and 0 interrupted iterations
+nominal_smev_stream        [  55% ] 120/120 VUs  2m45.0s/5m0s  80.00 iters/s
+peak_redteam_mixed_storm • [   0% ] waiting      2m15.0s      
+
+running (02m46.0s), 120/180 VUs, 5016 complete and 0 interrupted iterations
+nominal_smev_stream        [  55% ] 120/120 VUs  2m46.0s/5m0s  80.00 iters/s
+peak_redteam_mixed_storm • [   0% ] waiting      2m14.0s      
+
+running (02m47.0s), 120/180 VUs, 5059 complete and 0 interrupted iterations
+nominal_smev_stream        [  56% ] 120/120 VUs  2m47.0s/5m0s  80.00 iters/s
+peak_redteam_mixed_storm • [   0% ] waiting      2m13.0s      
+
+running (02m48.0s), 120/180 VUs, 5067 complete and 0 interrupted iterations
+nominal_smev_stream        [  56% ] 120/120 VUs  2m48.0s/5m0s  80.00 iters/s
+peak_redteam_mixed_storm • [   0% ] waiting      2m12.0s      
+
+running (02m49.0s), 120/180 VUs, 5070 complete and 0 interrupted iterations
+nominal_smev_stream        [  56% ] 120/120 VUs  2m49.0s/5m0s  80.00 iters/s
+peak_redteam_mixed_storm • [   0% ] waiting      2m11.0s      
+
+running (02m50.0s), 120/180 VUs, 5070 complete and 0 interrupted iterations
+nominal_smev_stream        [  57% ] 120/120 VUs  2m50.0s/5m0s  80.00 iters/s
+peak_redteam_mixed_storm • [   0% ] waiting      2m10.0s      
+
+running (02m51.0s), 113/180 VUs, 5100 complete and 0 interrupted iterations
+nominal_smev_stream        [  57% ] 113/120 VUs  2m51.0s/5m0s  80.00 iters/s
+peak_redteam_mixed_storm • [   0% ] waiting      2m09.0s      
+
+running (02m52.0s), 108/180 VUs, 5184 complete and 0 interrupted iterations
+nominal_smev_stream        [  57% ] 108/120 VUs  2m52.0s/5m0s  80.00 iters/s
+peak_redteam_mixed_storm • [   0% ] waiting      2m08.0s      
+
+running (02m53.0s), 120/180 VUs, 5244 complete and 0 interrupted iterations
+nominal_smev_stream        [  58% ] 120/120 VUs  2m53.0s/5m0s  80.00 iters/s
+peak_redteam_mixed_storm • [   0% ] waiting      2m07.0s      
+
+running (02m54.0s), 120/180 VUs, 5265 complete and 0 interrupted iterations
+nominal_smev_stream        [  58% ] 120/120 VUs  2m54.0s/5m0s  80.00 iters/s
+peak_redteam_mixed_storm • [   0% ] waiting      2m06.0s      
+
+running (02m55.0s), 120/180 VUs, 5266 complete and 0 interrupted iterations
+nominal_smev_stream        [  58% ] 120/120 VUs  2m55.0s/5m0s  80.00 iters/s
+peak_redteam_mixed_storm • [   0% ] waiting      2m05.0s      
+
+running (02m56.0s), 120/180 VUs, 5266 complete and 0 interrupted iterations
+nominal_smev_stream        [  59% ] 120/120 VUs  2m56.0s/5m0s  80.00 iters/s
+peak_redteam_mixed_storm • [   0% ] waiting      2m04.0s      
+
+running (02m57.0s), 120/180 VUs, 5267 complete and 0 interrupted iterations
+nominal_smev_stream        [  59% ] 120/120 VUs  2m57.0s/5m0s  80.00 iters/s
+peak_redteam_mixed_storm • [   0% ] waiting      2m03.0s      
+
+running (02m58.0s), 113/180 VUs, 5342 complete and 0 interrupted iterations
+nominal_smev_stream        [  59% ] 113/120 VUs  2m58.0s/5m0s  80.00 iters/s
+peak_redteam_mixed_storm • [   0% ] waiting      2m02.0s      
+
+running (02m59.0s), 120/180 VUs, 5411 complete and 0 interrupted iterations
+nominal_smev_stream        [  60% ] 120/120 VUs  2m59.0s/5m0s  80.00 iters/s
+peak_redteam_mixed_storm • [   0% ] waiting      2m01.0s      
+
+running (03m00.0s), 120/180 VUs, 5443 complete and 0 interrupted iterations
+nominal_smev_stream        [  60% ] 120/120 VUs  3m00.0s/5m0s  80.00 iters/s
+peak_redteam_mixed_storm • [   0% ] waiting      2m00.0s      
+
+running (03m01.0s), 120/180 VUs, 5469 complete and 0 interrupted iterations
+nominal_smev_stream        [  60% ] 120/120 VUs  3m01.0s/5m0s  80.00 iters/s
+peak_redteam_mixed_storm • [   0% ] waiting      1m59.0s      
+
+running (03m02.0s), 120/180 VUs, 5482 complete and 0 interrupted iterations
+nominal_smev_stream        [  61% ] 120/120 VUs  3m02.0s/5m0s  80.00 iters/s
+peak_redteam_mixed_storm • [   0% ] waiting      1m58.0s      
+
+running (03m03.0s), 120/180 VUs, 5482 complete and 0 interrupted iterations
+nominal_smev_stream        [  61% ] 120/120 VUs  3m03.0s/5m0s  80.00 iters/s
+peak_redteam_mixed_storm • [   0% ] waiting      1m57.0s      
+
+running (03m04.0s), 120/180 VUs, 5490 complete and 0 interrupted iterations
+nominal_smev_stream        [  61% ] 120/120 VUs  3m04.0s/5m0s  80.00 iters/s
+peak_redteam_mixed_storm • [   0% ] waiting      1m56.0s      
+
+running (03m05.0s), 115/180 VUs, 5520 complete and 0 interrupted iterations
+nominal_smev_stream        [  62% ] 115/120 VUs  3m05.0s/5m0s  80.00 iters/s
+peak_redteam_mixed_storm • [   0% ] waiting      1m55.0s      
+
+running (03m06.0s), 107/180 VUs, 5608 complete and 0 interrupted iterations
+nominal_smev_stream        [  62% ] 107/120 VUs  3m06.0s/5m0s  80.00 iters/s
+peak_redteam_mixed_storm • [   0% ] waiting      1m54.0s      
+
+running (03m07.0s), 120/180 VUs, 5634 complete and 0 interrupted iterations
+nominal_smev_stream        [  62% ] 120/120 VUs  3m07.0s/5m0s  80.00 iters/s
+peak_redteam_mixed_storm • [   0% ] waiting      1m53.0s      
+
+running (03m08.0s), 117/180 VUs, 5663 complete and 0 interrupted iterations
+nominal_smev_stream        [  63% ] 118/120 VUs  3m08.0s/5m0s  80.00 iters/s
+peak_redteam_mixed_storm • [   0% ] waiting      1m52.0s      
+
+running (03m09.0s), 120/180 VUs, 5694 complete and 0 interrupted iterations
+nominal_smev_stream        [  63% ] 120/120 VUs  3m09.0s/5m0s  80.00 iters/s
+peak_redteam_mixed_storm • [   0% ] waiting      1m51.0s      
+
+running (03m10.0s), 120/180 VUs, 5723 complete and 0 interrupted iterations
+nominal_smev_stream        [  63% ] 120/120 VUs  3m10.0s/5m0s  80.00 iters/s
+peak_redteam_mixed_storm • [   0% ] waiting      1m50.0s      
+
+running (03m11.0s), 120/180 VUs, 5739 complete and 0 interrupted iterations
+nominal_smev_stream        [  64% ] 120/120 VUs  3m11.0s/5m0s  80.00 iters/s
+peak_redteam_mixed_storm • [   0% ] waiting      1m49.0s      
+
+running (03m12.0s), 120/180 VUs, 5783 complete and 0 interrupted iterations
+nominal_smev_stream        [  64% ] 120/120 VUs  3m12.0s/5m0s  80.00 iters/s
+peak_redteam_mixed_storm • [   0% ] waiting      1m48.0s      
+
+running (03m13.0s), 109/180 VUs, 5828 complete and 0 interrupted iterations
+nominal_smev_stream        [  64% ] 109/120 VUs  3m13.0s/5m0s  80.00 iters/s
+peak_redteam_mixed_storm • [   0% ] waiting      1m47.0s      
+
+running (03m14.0s), 120/180 VUs, 5862 complete and 0 interrupted iterations
+nominal_smev_stream        [  65% ] 120/120 VUs  3m14.0s/5m0s  80.00 iters/s
+peak_redteam_mixed_storm • [   0% ] waiting      1m46.0s      
+
+running (03m15.0s), 120/180 VUs, 5886 complete and 0 interrupted iterations
+nominal_smev_stream        [  65% ] 120/120 VUs  3m15.0s/5m0s  80.00 iters/s
+peak_redteam_mixed_storm • [   0% ] waiting      1m45.0s      
+
+running (03m16.0s), 120/180 VUs, 5911 complete and 0 interrupted iterations
+nominal_smev_stream        [  65% ] 120/120 VUs  3m16.0s/5m0s  80.00 iters/s
+peak_redteam_mixed_storm • [   0% ] waiting      1m44.0s      
+
+running (03m17.0s), 120/180 VUs, 5940 complete and 0 interrupted iterations
+nominal_smev_stream        [  66% ] 120/120 VUs  3m17.0s/5m0s  80.00 iters/s
+peak_redteam_mixed_storm • [   0% ] waiting      1m43.0s      
+
+running (03m18.0s), 119/180 VUs, 5972 complete and 0 interrupted iterations
+nominal_smev_stream        [  66% ] 119/120 VUs  3m18.0s/5m0s  80.00 iters/s
+peak_redteam_mixed_storm • [   0% ] waiting      1m42.0s      
+
+running (03m19.0s), 120/180 VUs, 5996 complete and 0 interrupted iterations
+nominal_smev_stream        [  66% ] 120/120 VUs  3m19.0s/5m0s  80.00 iters/s
+peak_redteam_mixed_storm • [   0% ] waiting      1m41.0s      
+
+running (03m20.0s), 120/180 VUs, 6030 complete and 0 interrupted iterations
+nominal_smev_stream        [  67% ] 120/120 VUs  3m20.0s/5m0s  80.00 iters/s
+peak_redteam_mixed_storm • [   0% ] waiting      1m40.0s      
+
+running (03m21.0s), 118/180 VUs, 6078 complete and 0 interrupted iterations
+nominal_smev_stream        [  67% ] 118/120 VUs  3m21.0s/5m0s  80.00 iters/s
+peak_redteam_mixed_storm • [   0% ] waiting      1m39.0s      
+
+running (03m22.0s), 120/180 VUs, 6105 complete and 0 interrupted iterations
+nominal_smev_stream        [  67% ] 120/120 VUs  3m22.0s/5m0s  80.00 iters/s
+peak_redteam_mixed_storm • [   0% ] waiting      1m38.0s      
+
+running (03m23.0s), 120/180 VUs, 6129 complete and 0 interrupted iterations
+nominal_smev_stream        [  68% ] 120/120 VUs  3m23.0s/5m0s  80.00 iters/s
+peak_redteam_mixed_storm • [   0% ] waiting      1m37.0s      
+
+running (03m24.0s), 119/180 VUs, 6155 complete and 0 interrupted iterations
+nominal_smev_stream        [  68% ] 119/120 VUs  3m24.0s/5m0s  80.00 iters/s
+peak_redteam_mixed_storm • [   0% ] waiting      1m36.0s      
+
+running (03m25.0s), 120/180 VUs, 6180 complete and 0 interrupted iterations
+nominal_smev_stream        [  68% ] 120/120 VUs  3m25.0s/5m0s  80.00 iters/s
+peak_redteam_mixed_storm • [   0% ] waiting      1m35.0s      
+
+running (03m26.0s), 120/180 VUs, 6229 complete and 0 interrupted iterations
+nominal_smev_stream        [  69% ] 120/120 VUs  3m26.0s/5m0s  80.00 iters/s
+peak_redteam_mixed_storm • [   0% ] waiting      1m34.0s      
+
+running (03m27.0s), 120/180 VUs, 6255 complete and 0 interrupted iterations
+nominal_smev_stream        [  69% ] 120/120 VUs  3m27.0s/5m0s  80.00 iters/s
+peak_redteam_mixed_storm • [   0% ] waiting      1m33.0s      
+
+running (03m28.0s), 120/180 VUs, 6281 complete and 0 interrupted iterations
+nominal_smev_stream        [  69% ] 120/120 VUs  3m28.0s/5m0s  80.00 iters/s
+peak_redteam_mixed_storm • [   0% ] waiting      1m32.0s      
+
+running (03m29.0s), 119/180 VUs, 6315 complete and 0 interrupted iterations
+nominal_smev_stream        [  70% ] 119/120 VUs  3m29.0s/5m0s  80.00 iters/s
+peak_redteam_mixed_storm • [   0% ] waiting      1m31.0s      
+
+running (03m30.0s), 120/180 VUs, 6342 complete and 0 interrupted iterations
+nominal_smev_stream        [  70% ] 120/120 VUs  3m30.0s/5m0s  80.00 iters/s
+peak_redteam_mixed_storm • [   0% ] waiting      1m30.0s      
+
+running (03m31.0s), 117/180 VUs, 6358 complete and 0 interrupted iterations
+nominal_smev_stream        [  70% ] 117/120 VUs  3m31.0s/5m0s  80.00 iters/s
+peak_redteam_mixed_storm • [   0% ] waiting      1m29.0s      
+
+running (03m32.0s), 120/180 VUs, 6393 complete and 0 interrupted iterations
+nominal_smev_stream        [  71% ] 120/120 VUs  3m32.0s/5m0s  80.00 iters/s
+peak_redteam_mixed_storm • [   0% ] waiting      1m28.0s      
+
+running (03m33.0s), 120/180 VUs, 6421 complete and 0 interrupted iterations
+nominal_smev_stream        [  71% ] 120/120 VUs  3m33.0s/5m0s  80.00 iters/s
+peak_redteam_mixed_storm • [   0% ] waiting      1m27.0s      
+
+running (03m34.0s), 115/180 VUs, 6471 complete and 0 interrupted iterations
+nominal_smev_stream        [  71% ] 115/120 VUs  3m34.0s/5m0s  80.00 iters/s
+peak_redteam_mixed_storm • [   0% ] waiting      1m26.0s      
+
+running (03m35.0s), 119/180 VUs, 6503 complete and 0 interrupted iterations
+nominal_smev_stream        [  72% ] 119/120 VUs  3m35.0s/5m0s  80.00 iters/s
+peak_redteam_mixed_storm • [   0% ] waiting      1m25.0s      
+
+running (03m36.0s), 119/180 VUs, 6532 complete and 0 interrupted iterations
+nominal_smev_stream        [  72% ] 119/120 VUs  3m36.0s/5m0s  80.00 iters/s
+peak_redteam_mixed_storm • [   0% ] waiting      1m24.0s      
+
+running (03m37.0s), 120/180 VUs, 6562 complete and 0 interrupted iterations
+nominal_smev_stream        [  72% ] 120/120 VUs  3m37.0s/5m0s  80.00 iters/s
+peak_redteam_mixed_storm • [   0% ] waiting      1m23.0s      
+
+running (03m38.0s), 120/180 VUs, 6605 complete and 0 interrupted iterations
+nominal_smev_stream        [  73% ] 120/120 VUs  3m38.0s/5m0s  80.00 iters/s
+peak_redteam_mixed_storm • [   0% ] waiting      1m22.0s      
+
+running (03m39.0s), 120/180 VUs, 6632 complete and 0 interrupted iterations
+nominal_smev_stream        [  73% ] 120/120 VUs  3m39.0s/5m0s  80.00 iters/s
+peak_redteam_mixed_storm • [   0% ] waiting      1m21.0s      
+
+running (03m40.0s), 120/180 VUs, 6657 complete and 0 interrupted iterations
+nominal_smev_stream        [  73% ] 120/120 VUs  3m40.0s/5m0s  80.00 iters/s
+peak_redteam_mixed_storm • [   0% ] waiting      1m20.0s      
+
+running (03m41.0s), 120/180 VUs, 6680 complete and 0 interrupted iterations
+nominal_smev_stream        [  74% ] 120/120 VUs  3m41.0s/5m0s  80.00 iters/s
+peak_redteam_mixed_storm • [   0% ] waiting      1m19.0s      
+
+running (03m42.0s), 120/180 VUs, 6706 complete and 0 interrupted iterations
+nominal_smev_stream        [  74% ] 120/120 VUs  3m42.0s/5m0s  80.00 iters/s
+peak_redteam_mixed_storm • [   0% ] waiting      1m18.0s      
+
+running (03m43.0s), 120/180 VUs, 6721 complete and 0 interrupted iterations
+nominal_smev_stream        [  74% ] 120/120 VUs  3m43.0s/5m0s  80.00 iters/s
+peak_redteam_mixed_storm • [   0% ] waiting      1m17.0s      
+
+running (03m44.0s), 120/180 VUs, 6755 complete and 0 interrupted iterations
+nominal_smev_stream        [  75% ] 120/120 VUs  3m44.0s/5m0s  80.00 iters/s
+peak_redteam_mixed_storm • [   0% ] waiting      1m16.0s      
+
+running (03m45.0s), 120/180 VUs, 6789 complete and 0 interrupted iterations
+nominal_smev_stream        [  75% ] 120/120 VUs  3m45.0s/5m0s  80.00 iters/s
+peak_redteam_mixed_storm • [   0% ] waiting      1m15.0s      
+
+running (03m46.0s), 120/180 VUs, 6840 complete and 0 interrupted iterations
+nominal_smev_stream        [  75% ] 120/120 VUs  3m46.0s/5m0s  80.00 iters/s
+peak_redteam_mixed_storm • [   0% ] waiting      1m14.0s      
+
+running (03m47.0s), 120/180 VUs, 6866 complete and 0 interrupted iterations
+nominal_smev_stream        [  76% ] 120/120 VUs  3m47.0s/5m0s  80.00 iters/s
+peak_redteam_mixed_storm • [   0% ] waiting      1m13.0s      
+
+running (03m48.0s), 120/180 VUs, 6898 complete and 0 interrupted iterations
+nominal_smev_stream        [  76% ] 120/120 VUs  3m48.0s/5m0s  80.00 iters/s
+peak_redteam_mixed_storm • [   0% ] waiting      1m12.0s      
+
+running (03m49.0s), 120/180 VUs, 6926 complete and 0 interrupted iterations
+nominal_smev_stream        [  76% ] 120/120 VUs  3m49.0s/5m0s  80.00 iters/s
+peak_redteam_mixed_storm • [   0% ] waiting      1m11.0s      
+
+running (03m50.0s), 120/180 VUs, 6931 complete and 0 interrupted iterations
+nominal_smev_stream        [  77% ] 120/120 VUs  3m50.0s/5m0s  80.00 iters/s
+peak_redteam_mixed_storm • [   0% ] waiting      1m10.0s      
+
+running (03m51.0s), 119/180 VUs, 6941 complete and 0 interrupted iterations
+nominal_smev_stream        [  77% ] 119/120 VUs  3m51.0s/5m0s  80.00 iters/s
+peak_redteam_mixed_storm • [   0% ] waiting      1m09.0s      
+
+running (03m52.0s), 120/180 VUs, 6966 complete and 0 interrupted iterations
+nominal_smev_stream        [  77% ] 120/120 VUs  3m52.0s/5m0s  80.00 iters/s
+peak_redteam_mixed_storm • [   0% ] waiting      1m08.0s      
+
+running (03m53.0s), 119/180 VUs, 6991 complete and 0 interrupted iterations
+nominal_smev_stream        [  78% ] 119/120 VUs  3m53.0s/5m0s  80.00 iters/s
+peak_redteam_mixed_storm • [   0% ] waiting      1m07.0s      
+
+running (03m54.0s), 117/180 VUs, 7073 complete and 0 interrupted iterations
+nominal_smev_stream        [  78% ] 117/120 VUs  3m54.0s/5m0s  80.00 iters/s
+peak_redteam_mixed_storm • [   0% ] waiting      1m06.0s      
+
+running (03m55.0s), 120/180 VUs, 7115 complete and 0 interrupted iterations
+nominal_smev_stream        [  78% ] 120/120 VUs  3m55.0s/5m0s  80.00 iters/s
+peak_redteam_mixed_storm • [   0% ] waiting      1m05.0s      
+
+running (03m56.0s), 120/180 VUs, 7147 complete and 0 interrupted iterations
+nominal_smev_stream        [  79% ] 120/120 VUs  3m56.0s/5m0s  80.00 iters/s
+peak_redteam_mixed_storm • [   0% ] waiting      1m04.0s      
+
+running (03m57.0s), 120/180 VUs, 7178 complete and 0 interrupted iterations
+nominal_smev_stream        [  79% ] 120/120 VUs  3m57.0s/5m0s  80.00 iters/s
+peak_redteam_mixed_storm • [   0% ] waiting      1m03.0s      
+
+running (03m58.0s), 120/180 VUs, 7181 complete and 0 interrupted iterations
+nominal_smev_stream        [  79% ] 120/120 VUs  3m58.0s/5m0s  80.00 iters/s
+peak_redteam_mixed_storm • [   0% ] waiting      1m02.0s      
+
+running (03m59.0s), 120/180 VUs, 7187 complete and 0 interrupted iterations
+nominal_smev_stream        [  80% ] 120/120 VUs  3m59.0s/5m0s  80.00 iters/s
+peak_redteam_mixed_storm • [   0% ] waiting      1m01.0s      
+
+running (04m00.0s), 120/180 VUs, 7188 complete and 0 interrupted iterations
+nominal_smev_stream        [  80% ] 120/120 VUs  4m00.0s/5m0s  80.00 iters/s
+peak_redteam_mixed_storm • [   0% ] waiting      1m00.0s      
+
+running (04m01.0s), 114/180 VUs, 7210 complete and 0 interrupted iterations
+nominal_smev_stream        [  80% ] 114/120 VUs  4m01.0s/5m0s  80.00 iters/s
+peak_redteam_mixed_storm • [   0% ] waiting      0m59.0s      
+
+running (04m02.0s), 120/180 VUs, 7269 complete and 0 interrupted iterations
+nominal_smev_stream        [  81% ] 120/120 VUs  4m02.0s/5m0s  80.00 iters/s
+peak_redteam_mixed_storm • [   0% ] waiting      0m58.0s      
+
+running (04m03.0s), 119/180 VUs, 7337 complete and 0 interrupted iterations
+nominal_smev_stream        [  81% ] 120/120 VUs  4m03.0s/5m0s  80.00 iters/s
+peak_redteam_mixed_storm • [   0% ] waiting      0m57.0s      
+
+running (04m04.0s), 120/180 VUs, 7364 complete and 0 interrupted iterations
+nominal_smev_stream        [  81% ] 120/120 VUs  4m04.0s/5m0s  80.00 iters/s
+peak_redteam_mixed_storm • [   0% ] waiting      0m56.0s      
+
+running (04m05.0s), 120/180 VUs, 7373 complete and 0 interrupted iterations
+nominal_smev_stream        [  82% ] 120/120 VUs  4m05.0s/5m0s  80.00 iters/s
+peak_redteam_mixed_storm • [   0% ] waiting      0m55.0s      
+
+running (04m06.0s), 120/180 VUs, 7388 complete and 0 interrupted iterations
+nominal_smev_stream        [  82% ] 120/120 VUs  4m06.0s/5m0s  80.00 iters/s
+peak_redteam_mixed_storm • [   0% ] waiting      0m54.0s      
+
+running (04m07.0s), 120/180 VUs, 7396 complete and 0 interrupted iterations
+nominal_smev_stream        [  82% ] 120/120 VUs  4m07.0s/5m0s  80.00 iters/s
+peak_redteam_mixed_storm • [   0% ] waiting      0m53.0s      
+
+running (04m08.0s), 109/180 VUs, 7437 complete and 0 interrupted iterations
+nominal_smev_stream        [  83% ] 109/120 VUs  4m08.0s/5m0s  80.00 iters/s
+peak_redteam_mixed_storm • [   0% ] waiting      0m52.0s      
+
+running (04m09.0s), 110/180 VUs, 7498 complete and 0 interrupted iterations
+nominal_smev_stream        [  83% ] 110/120 VUs  4m09.0s/5m0s  80.00 iters/s
+peak_redteam_mixed_storm • [   0% ] waiting      0m51.0s      
+
+running (04m10.0s), 112/180 VUs, 7546 complete and 0 interrupted iterations
+nominal_smev_stream        [  83% ] 112/120 VUs  4m10.0s/5m0s  80.00 iters/s
+peak_redteam_mixed_storm • [   0% ] waiting      0m50.0s      
+
+running (04m11.0s), 120/180 VUs, 7572 complete and 0 interrupted iterations
+nominal_smev_stream        [  84% ] 120/120 VUs  4m11.0s/5m0s  80.00 iters/s
+peak_redteam_mixed_storm • [   0% ] waiting      0m49.0s      
+
+running (04m12.0s), 120/180 VUs, 7589 complete and 0 interrupted iterations
+nominal_smev_stream        [  84% ] 120/120 VUs  4m12.0s/5m0s  80.00 iters/s
+peak_redteam_mixed_storm • [   0% ] waiting      0m48.0s      
+
+running (04m13.0s), 120/180 VUs, 7603 complete and 0 interrupted iterations
+nominal_smev_stream        [  84% ] 120/120 VUs  4m13.0s/5m0s  80.00 iters/s
+peak_redteam_mixed_storm • [   0% ] waiting      0m47.0s      
+
+running (04m14.0s), 120/180 VUs, 7608 complete and 0 interrupted iterations
+nominal_smev_stream        [  85% ] 120/120 VUs  4m14.0s/5m0s  80.00 iters/s
+peak_redteam_mixed_storm • [   0% ] waiting      0m46.0s      
+
+running (04m15.0s), 120/180 VUs, 7624 complete and 0 interrupted iterations
+nominal_smev_stream        [  85% ] 120/120 VUs  4m15.0s/5m0s  80.00 iters/s
+peak_redteam_mixed_storm • [   0% ] waiting      0m45.0s      
+
+running (04m16.0s), 117/180 VUs, 7682 complete and 0 interrupted iterations
+nominal_smev_stream        [  85% ] 117/120 VUs  4m16.0s/5m0s  80.00 iters/s
+peak_redteam_mixed_storm • [   0% ] waiting      0m44.0s      
+
+running (04m17.0s), 119/180 VUs, 7746 complete and 0 interrupted iterations
+nominal_smev_stream        [  86% ] 119/120 VUs  4m17.0s/5m0s  80.00 iters/s
+peak_redteam_mixed_storm • [   0% ] waiting      0m43.0s      
+
+running (04m18.0s), 120/180 VUs, 7785 complete and 0 interrupted iterations
+nominal_smev_stream        [  86% ] 120/120 VUs  4m18.0s/5m0s  80.00 iters/s
+peak_redteam_mixed_storm • [   0% ] waiting      0m42.0s      
+
+running (04m19.0s), 120/180 VUs, 7816 complete and 0 interrupted iterations
+nominal_smev_stream        [  86% ] 120/120 VUs  4m19.0s/5m0s  80.00 iters/s
+peak_redteam_mixed_storm • [   0% ] waiting      0m41.0s      
+
+running (04m20.0s), 120/180 VUs, 7834 complete and 0 interrupted iterations
+nominal_smev_stream        [  87% ] 120/120 VUs  4m20.0s/5m0s  80.00 iters/s
+peak_redteam_mixed_storm • [   0% ] waiting      0m40.0s      
+
+running (04m21.0s), 120/180 VUs, 7834 complete and 0 interrupted iterations
+nominal_smev_stream        [  87% ] 120/120 VUs  4m21.0s/5m0s  80.00 iters/s
+peak_redteam_mixed_storm • [   0% ] waiting      0m39.0s      
+
+running (04m22.0s), 120/180 VUs, 7836 complete and 0 interrupted iterations
+nominal_smev_stream        [  87% ] 120/120 VUs  4m22.0s/5m0s  80.00 iters/s
+peak_redteam_mixed_storm • [   0% ] waiting      0m38.0s      
+
+running (04m23.0s), 120/180 VUs, 7837 complete and 0 interrupted iterations
+nominal_smev_stream        [  88% ] 120/120 VUs  4m23.0s/5m0s  80.00 iters/s
+peak_redteam_mixed_storm • [   0% ] waiting      0m37.0s      
+
+running (04m24.0s), 099/180 VUs, 7913 complete and 0 interrupted iterations
+nominal_smev_stream        [  88% ] 099/120 VUs  4m24.0s/5m0s  80.00 iters/s
+peak_redteam_mixed_storm • [   0% ] waiting      0m36.0s      
+
+running (04m25.0s), 120/180 VUs, 7972 complete and 0 interrupted iterations
+nominal_smev_stream        [  88% ] 120/120 VUs  4m25.0s/5m0s  80.00 iters/s
+peak_redteam_mixed_storm • [   0% ] waiting      0m35.0s      
+
+running (04m26.0s), 118/180 VUs, 8014 complete and 0 interrupted iterations
+nominal_smev_stream        [  89% ] 118/120 VUs  4m26.0s/5m0s  80.00 iters/s
+peak_redteam_mixed_storm • [   0% ] waiting      0m34.0s      
+
+running (04m27.0s), 120/180 VUs, 8043 complete and 0 interrupted iterations
+nominal_smev_stream        [  89% ] 120/120 VUs  4m27.0s/5m0s  80.00 iters/s
+peak_redteam_mixed_storm • [   0% ] waiting      0m33.0s      
+
+running (04m28.0s), 110/180 VUs, 8074 complete and 0 interrupted iterations
+nominal_smev_stream        [  89% ] 110/120 VUs  4m28.0s/5m0s  80.00 iters/s
+peak_redteam_mixed_storm • [   0% ] waiting      0m32.0s      
+
+running (04m29.0s), 120/180 VUs, 8077 complete and 0 interrupted iterations
+nominal_smev_stream        [  90% ] 120/120 VUs  4m29.0s/5m0s  80.00 iters/s
+peak_redteam_mixed_storm • [   0% ] waiting      0m31.0s      
+
+running (04m30.0s), 120/180 VUs, 8086 complete and 0 interrupted iterations
+nominal_smev_stream        [  90% ] 120/120 VUs  4m30.0s/5m0s  80.00 iters/s
+peak_redteam_mixed_storm • [   0% ] waiting      0m30.0s      
+
+running (04m31.0s), 119/180 VUs, 8122 complete and 0 interrupted iterations
+nominal_smev_stream        [  90% ] 119/120 VUs  4m31.0s/5m0s  80.00 iters/s
+peak_redteam_mixed_storm • [   0% ] waiting      0m29.0s      
+
+running (04m32.0s), 120/180 VUs, 8180 complete and 0 interrupted iterations
+nominal_smev_stream        [  91% ] 120/120 VUs  4m32.0s/5m0s  80.00 iters/s
+peak_redteam_mixed_storm • [   0% ] waiting      0m28.0s      
+
+running (04m33.0s), 120/180 VUs, 8237 complete and 0 interrupted iterations
+nominal_smev_stream        [  91% ] 120/120 VUs  4m33.0s/5m0s  80.00 iters/s
+peak_redteam_mixed_storm • [   0% ] waiting      0m27.0s      
+
+running (04m34.0s), 120/180 VUs, 8262 complete and 0 interrupted iterations
+nominal_smev_stream        [  91% ] 120/120 VUs  4m34.0s/5m0s  80.00 iters/s
+peak_redteam_mixed_storm • [   0% ] waiting      0m26.0s      
+
+running (04m35.0s), 120/180 VUs, 8262 complete and 0 interrupted iterations
+nominal_smev_stream        [  92% ] 120/120 VUs  4m35.0s/5m0s  80.00 iters/s
+peak_redteam_mixed_storm • [   0% ] waiting      0m25.0s      
+
+running (04m36.0s), 120/180 VUs, 8263 complete and 0 interrupted iterations
+nominal_smev_stream        [  92% ] 120/120 VUs  4m36.0s/5m0s  80.00 iters/s
+peak_redteam_mixed_storm • [   0% ] waiting      0m24.0s      
+
+running (04m37.0s), 120/180 VUs, 8267 complete and 0 interrupted iterations
+nominal_smev_stream        [  92% ] 120/120 VUs  4m37.0s/5m0s  80.00 iters/s
+peak_redteam_mixed_storm • [   0% ] waiting      0m23.0s      
+
+running (04m38.0s), 113/180 VUs, 8293 complete and 0 interrupted iterations
+nominal_smev_stream        [  93% ] 113/120 VUs  4m38.0s/5m0s  80.00 iters/s
+peak_redteam_mixed_storm • [   0% ] waiting      0m22.0s      
+
+running (04m39.0s), 098/180 VUs, 8389 complete and 0 interrupted iterations
+nominal_smev_stream        [  93% ] 098/120 VUs  4m39.0s/5m0s  80.00 iters/s
+peak_redteam_mixed_storm • [   0% ] waiting      0m21.0s      
+
+running (04m40.0s), 120/180 VUs, 8423 complete and 0 interrupted iterations
+nominal_smev_stream        [  93% ] 120/120 VUs  4m40.0s/5m0s  80.00 iters/s
+peak_redteam_mixed_storm • [   0% ] waiting      0m20.0s      
+
+running (04m41.0s), 120/180 VUs, 8460 complete and 0 interrupted iterations
+nominal_smev_stream        [  94% ] 120/120 VUs  4m41.0s/5m0s  80.00 iters/s
+peak_redteam_mixed_storm • [   0% ] waiting      0m19.0s      
+
+running (04m42.0s), 120/180 VUs, 8474 complete and 0 interrupted iterations
+nominal_smev_stream        [  94% ] 120/120 VUs  4m42.0s/5m0s  80.00 iters/s
+peak_redteam_mixed_storm • [   0% ] waiting      0m18.0s      
+
+running (04m43.0s), 120/180 VUs, 8482 complete and 0 interrupted iterations
+nominal_smev_stream        [  94% ] 120/120 VUs  4m43.0s/5m0s  80.00 iters/s
+peak_redteam_mixed_storm • [   0% ] waiting      0m17.0s      
+
+running (04m44.0s), 120/180 VUs, 8492 complete and 0 interrupted iterations
+nominal_smev_stream        [  95% ] 120/120 VUs  4m44.0s/5m0s  80.00 iters/s
+peak_redteam_mixed_storm • [   0% ] waiting      0m16.0s      
+
+running (04m45.0s), 120/180 VUs, 8492 complete and 0 interrupted iterations
+nominal_smev_stream        [  95% ] 120/120 VUs  4m45.0s/5m0s  80.00 iters/s
+peak_redteam_mixed_storm • [   0% ] waiting      0m15.0s      
+
+running (04m46.0s), 107/180 VUs, 8558 complete and 0 interrupted iterations
+nominal_smev_stream        [  95% ] 107/120 VUs  4m46.0s/5m0s  80.00 iters/s
+peak_redteam_mixed_storm • [   0% ] waiting      0m14.0s      
+
+running (04m47.0s), 119/180 VUs, 8618 complete and 0 interrupted iterations
+nominal_smev_stream        [  96% ] 119/120 VUs  4m47.0s/5m0s  80.00 iters/s
+peak_redteam_mixed_storm • [   0% ] waiting      0m13.0s      
+
+running (04m48.0s), 118/180 VUs, 8674 complete and 0 interrupted iterations
+nominal_smev_stream        [  96% ] 118/120 VUs  4m48.0s/5m0s  80.00 iters/s
+peak_redteam_mixed_storm • [   0% ] waiting      0m12.0s      
+
+running (04m49.0s), 118/180 VUs, 8705 complete and 0 interrupted iterations
+nominal_smev_stream        [  96% ] 118/120 VUs  4m49.0s/5m0s  80.00 iters/s
+peak_redteam_mixed_storm • [   0% ] waiting      0m11.0s      
+
+running (04m50.0s), 120/180 VUs, 8731 complete and 0 interrupted iterations
+nominal_smev_stream        [  97% ] 120/120 VUs  4m50.0s/5m0s  80.00 iters/s
+peak_redteam_mixed_storm • [   0% ] waiting      0m10.0s      
+
+running (04m51.0s), 120/180 VUs, 8735 complete and 0 interrupted iterations
+nominal_smev_stream        [  97% ] 120/120 VUs  4m51.0s/5m0s  80.00 iters/s
+peak_redteam_mixed_storm • [   0% ] waiting      0m09.0s      
+
+running (04m52.0s), 120/180 VUs, 8742 complete and 0 interrupted iterations
+nominal_smev_stream        [  97% ] 120/120 VUs  4m52.0s/5m0s  80.00 iters/s
+peak_redteam_mixed_storm • [   0% ] waiting      0m08.0s      
+
+running (04m53.0s), 117/180 VUs, 8759 complete and 0 interrupted iterations
+nominal_smev_stream        [  98% ] 117/120 VUs  4m53.0s/5m0s  80.00 iters/s
+peak_redteam_mixed_storm • [   0% ] waiting      0m07.0s      
+
+running (04m54.0s), 106/180 VUs, 8838 complete and 0 interrupted iterations
+nominal_smev_stream        [  98% ] 106/120 VUs  4m54.0s/5m0s  80.00 iters/s
+peak_redteam_mixed_storm • [   0% ] waiting      0m06.0s      
+
+running (04m55.0s), 119/180 VUs, 8868 complete and 0 interrupted iterations
+nominal_smev_stream        [  98% ] 119/120 VUs  4m55.0s/5m0s  80.00 iters/s
+peak_redteam_mixed_storm • [   0% ] waiting      0m05.0s      
+
+running (04m56.0s), 120/180 VUs, 8911 complete and 0 interrupted iterations
+nominal_smev_stream        [  99% ] 120/120 VUs  4m56.0s/5m0s  80.00 iters/s
+peak_redteam_mixed_storm • [   0% ] waiting      0m04.0s      
+
+running (04m57.0s), 120/180 VUs, 8928 complete and 0 interrupted iterations
+nominal_smev_stream        [  99% ] 120/120 VUs  4m57.0s/5m0s  80.00 iters/s
+peak_redteam_mixed_storm • [   0% ] waiting      0m03.0s      
+
+running (04m58.0s), 120/180 VUs, 8938 complete and 0 interrupted iterations
+nominal_smev_stream        [  99% ] 120/120 VUs  4m58.0s/5m0s  80.00 iters/s
+peak_redteam_mixed_storm • [   0% ] waiting      0m02.0s      
+
+running (04m59.0s), 120/180 VUs, 8938 complete and 0 interrupted iterations
+nominal_smev_stream        [ 100% ] 120/120 VUs  4m59.0s/5m0s  80.00 iters/s
+peak_redteam_mixed_storm • [   0% ] waiting      0m01.0s      
+
+running (05m00.0s), 120/180 VUs, 8949 complete and 0 interrupted iterations
+nominal_smev_stream        [ 100% ] 120/120 VUs  5m00.0s/5m0s  80.00 iters/s
+peak_redteam_mixed_storm • [   0% ] waiting      0m00.0s      
+
+running (05m01.0s), 123/190 VUs, 9015 complete and 0 interrupted iterations
+nominal_smev_stream      ↓ [ 100% ] 120/120 VUs  5m0s           80.00 iters/s
+peak_redteam_mixed_storm   [   0% ] 069/070 VUs  0m01.0s/4m30s  080.33 iters/s
+
+running (05m02.0s), 078/218 VUs, 9112 complete and 0 interrupted iterations
+nominal_smev_stream      ✓ [ 100% ] 000/120 VUs  5m0s           80.00 iters/s
+peak_redteam_mixed_storm   [   1% ] 078/098 VUs  0m02.0s/4m30s  080.66 iters/s
+
+running (05m03.0s), 089/218 VUs, 9182 complete and 0 interrupted iterations
+nominal_smev_stream      ✓ [ 100% ] 000/120 VUs  5m0s           80.00 iters/s
+peak_redteam_mixed_storm   [   1% ] 089/098 VUs  0m03.0s/4m30s  081.00 iters/s
+
+running (05m04.0s), 131/252 VUs, 9187 complete and 0 interrupted iterations
+nominal_smev_stream      ✓ [ 100% ] 000/120 VUs  5m0s           80.00 iters/s
+peak_redteam_mixed_storm   [   1% ] 131/132 VUs  0m04.0s/4m30s  081.33 iters/s
+
+running (05m05.0s), 172/293 VUs, 9187 complete and 0 interrupted iterations
+nominal_smev_stream      ✓ [ 100% ] 000/120 VUs  5m0s           80.00 iters/s
+peak_redteam_mixed_storm   [   2% ] 172/173 VUs  0m05.0s/4m30s  081.66 iters/s
+time="2026-12-15T09:08:25Z" level=warning msg="Insufficient VUs, reached 180 active VUs and cannot initialize more" executor=ramping-arrival-rate scenario=peak_redteam_mixed_storm
+
+running (05m06.0s), 180/300 VUs, 9187 complete and 0 interrupted iterations
+nominal_smev_stream      ✓ [ 100% ] 000/120 VUs  5m0s           80.00 iters/s
+peak_redteam_mixed_storm   [   2% ] 180/180 VUs  0m06.0s/4m30s  081.99 iters/s
+
+running (05m07.0s), 168/300 VUs, 9236 complete and 0 interrupted iterations
+nominal_smev_stream      ✓ [ 100% ] 000/120 VUs  5m0s           80.00 iters/s
+peak_redteam_mixed_storm   [   3% ] 168/180 VUs  0m07.0s/4m30s  082.33 iters/s
+
+running (05m08.0s), 170/300 VUs, 9316 complete and 0 interrupted iterations
+nominal_smev_stream      ✓ [ 100% ] 000/120 VUs  5m0s           80.00 iters/s
+peak_redteam_mixed_storm   [   3% ] 170/180 VUs  0m08.0s/4m30s  082.66 iters/s
+
+running (05m09.0s), 180/300 VUs, 9342 complete and 0 interrupted iterations
+nominal_smev_stream      ✓ [ 100% ] 000/120 VUs  5m0s           80.00 iters/s
+peak_redteam_mixed_storm   [   3% ] 180/180 VUs  0m09.0s/4m30s  083.00 iters/s
+
+running (05m10.0s), 165/300 VUs, 9380 complete and 0 interrupted iterations
+nominal_smev_stream      ✓ [ 100% ] 000/120 VUs  5m0s           80.00 iters/s
+peak_redteam_mixed_storm   [   4% ] 165/180 VUs  0m10.0s/4m30s  083.33 iters/s
+
+running (05m11.0s), 180/300 VUs, 9432 complete and 0 interrupted iterations
+nominal_smev_stream      ✓ [ 100% ] 000/120 VUs  5m0s           80.00 iters/s
+peak_redteam_mixed_storm   [   4% ] 180/180 VUs  0m11.0s/4m30s  083.66 iters/s
+
+running (05m12.0s), 180/300 VUs, 9438 complete and 0 interrupted iterations
+nominal_smev_stream      ✓ [ 100% ] 000/120 VUs  5m0s           80.00 iters/s
+peak_redteam_mixed_storm   [   4% ] 180/180 VUs  0m12.0s/4m30s  083.99 iters/s
+
+running (05m13.0s), 180/300 VUs, 9438 complete and 0 interrupted iterations
+nominal_smev_stream      ✓ [ 100% ] 000/120 VUs  5m0s           80.00 iters/s
+peak_redteam_mixed_storm   [   5% ] 180/180 VUs  0m13.0s/4m30s  084.33 iters/s
+
+running (05m14.0s), 180/300 VUs, 9464 complete and 0 interrupted iterations
+nominal_smev_stream      ✓ [ 100% ] 000/120 VUs  5m0s           80.00 iters/s
+peak_redteam_mixed_storm   [   5% ] 180/180 VUs  0m14.0s/4m30s  084.66 iters/s
+
+running (05m15.0s), 180/300 VUs, 9490 complete and 0 interrupted iterations
+nominal_smev_stream      ✓ [ 100% ] 000/120 VUs  5m0s           80.00 iters/s
+peak_redteam_mixed_storm   [   6% ] 180/180 VUs  0m15.0s/4m30s  085.00 iters/s
+
+running (05m16.0s), 180/300 VUs, 9492 complete and 0 interrupted iterations
+nominal_smev_stream      ✓ [ 100% ] 000/120 VUs  5m0s           80.00 iters/s
+peak_redteam_mixed_storm   [   6% ] 180/180 VUs  0m16.0s/4m30s  085.33 iters/s
+
+running (05m17.0s), 180/300 VUs, 9504 complete and 0 interrupted iterations
+nominal_smev_stream      ✓ [ 100% ] 000/120 VUs  5m0s           80.00 iters/s
+peak_redteam_mixed_storm   [   6% ] 180/180 VUs  0m17.0s/4m30s  085.66 iters/s
+
+running (05m18.0s), 167/300 VUs, 9571 complete and 0 interrupted iterations
+nominal_smev_stream      ✓ [ 100% ] 000/120 VUs  5m0s           80.00 iters/s
+peak_redteam_mixed_storm   [   7% ] 167/180 VUs  0m18.0s/4m30s  085.99 iters/s
+
+running (05m19.0s), 180/300 VUs, 9604 complete and 0 interrupted iterations
+nominal_smev_stream      ✓ [ 100% ] 000/120 VUs  5m0s           80.00 iters/s
+peak_redteam_mixed_storm   [   7% ] 180/180 VUs  0m19.0s/4m30s  086.33 iters/s
+
+running (05m20.0s), 175/300 VUs, 9636 complete and 0 interrupted iterations
+nominal_smev_stream      ✓ [ 100% ] 000/120 VUs  5m0s           80.00 iters/s
+peak_redteam_mixed_storm   [   7% ] 175/180 VUs  0m20.0s/4m30s  086.66 iters/s
+
+running (05m21.0s), 180/300 VUs, 9690 complete and 0 interrupted iterations
+nominal_smev_stream      ✓ [ 100% ] 000/120 VUs  5m0s           80.00 iters/s
+peak_redteam_mixed_storm   [   8% ] 180/180 VUs  0m21.0s/4m30s  087.00 iters/s
+
+running (05m22.0s), 180/300 VUs, 9710 complete and 0 interrupted iterations
+nominal_smev_stream      ✓ [ 100% ] 000/120 VUs  5m0s           80.00 iters/s
+peak_redteam_mixed_storm   [   8% ] 180/180 VUs  0m22.0s/4m30s  087.33 iters/s
+
+running (05m23.0s), 180/300 VUs, 9728 complete and 0 interrupted iterations
+nominal_smev_stream      ✓ [ 100% ] 000/120 VUs  5m0s           80.00 iters/s
+peak_redteam_mixed_storm   [   9% ] 180/180 VUs  0m23.0s/4m30s  087.66 iters/s
+
+running (05m24.0s), 180/300 VUs, 9754 complete and 0 interrupted iterations
+nominal_smev_stream      ✓ [ 100% ] 000/120 VUs  5m0s           80.00 iters/s
+peak_redteam_mixed_storm   [   9% ] 180/180 VUs  0m24.0s/4m30s  087.99 iters/s
+
+running (05m25.0s), 180/300 VUs, 9754 complete and 0 interrupted iterations
+nominal_smev_stream      ✓ [ 100% ] 000/120 VUs  5m0s           80.00 iters/s
+peak_redteam_mixed_storm   [   9% ] 180/180 VUs  0m25.0s/4m30s  088.33 iters/s
+
+running (05m26.0s), 180/300 VUs, 9776 complete and 0 interrupted iterations
+nominal_smev_stream      ✓ [ 100% ] 000/120 VUs  5m0s           80.00 iters/s
+peak_redteam_mixed_storm   [  10% ] 180/180 VUs  0m26.0s/4m30s  088.66 iters/s
+
+running (05m27.0s), 180/300 VUs, 9813 complete and 0 interrupted iterations
+nominal_smev_stream      ✓ [ 100% ] 000/120 VUs  5m0s           80.00 iters/s
+peak_redteam_mixed_storm   [  10% ] 180/180 VUs  0m27.0s/4m30s  089.00 iters/s
+
+running (05m28.0s), 180/300 VUs, 9864 complete and 0 interrupted iterations
+nominal_smev_stream      ✓ [ 100% ] 000/120 VUs  5m0s           80.00 iters/s
+peak_redteam_mixed_storm   [  10% ] 180/180 VUs  0m28.0s/4m30s  089.33 iters/s
+
+running (05m29.0s), 175/300 VUs, 9924 complete and 0 interrupted iterations
+nominal_smev_stream      ✓ [ 100% ] 000/120 VUs  5m0s           80.00 iters/s
+peak_redteam_mixed_storm   [  11% ] 175/180 VUs  0m29.0s/4m30s  089.66 iters/s
+
+running (05m30.0s), 179/300 VUs, 9962 complete and 0 interrupted iterations
+nominal_smev_stream      ✓ [ 100% ] 000/120 VUs  5m0s           80.00 iters/s
+peak_redteam_mixed_storm   [  11% ] 179/180 VUs  0m30.0s/4m30s  089.99 iters/s
+
+running (05m31.0s), 179/300 VUs, 10011 complete and 0 interrupted iterations
+nominal_smev_stream      ✓ [ 100% ] 000/120 VUs  5m0s           80.00 iters/s
+peak_redteam_mixed_storm   [  11% ] 179/180 VUs  0m31.0s/4m30s  090.33 iters/s
+
+running (05m32.0s), 177/300 VUs, 10047 complete and 0 interrupted iterations
+nominal_smev_stream      ✓ [ 100% ] 000/120 VUs  5m0s           80.00 iters/s
+peak_redteam_mixed_storm   [  12% ] 177/180 VUs  0m32.0s/4m30s  090.66 iters/s
+
+running (05m33.0s), 180/300 VUs, 10057 complete and 0 interrupted iterations
+nominal_smev_stream      ✓ [ 100% ] 000/120 VUs  5m0s           80.00 iters/s
+peak_redteam_mixed_storm   [  12% ] 180/180 VUs  0m33.0s/4m30s  091.00 iters/s
+
+running (05m34.0s), 180/300 VUs, 10058 complete and 0 interrupted iterations
+nominal_smev_stream      ✓ [ 100% ] 000/120 VUs  5m0s           80.00 iters/s
+peak_redteam_mixed_storm   [  13% ] 180/180 VUs  0m34.0s/4m30s  091.33 iters/s
+
+running (05m35.0s), 180/300 VUs, 10058 complete and 0 interrupted iterations
+nominal_smev_stream      ✓ [ 100% ] 000/120 VUs  5m0s           80.00 iters/s
+peak_redteam_mixed_storm   [  13% ] 180/180 VUs  0m35.0s/4m30s  091.66 iters/s
+
+running (05m36.0s), 180/300 VUs, 10072 complete and 0 interrupted iterations
+nominal_smev_stream      ✓ [ 100% ] 000/120 VUs  5m0s           80.00 iters/s
+peak_redteam_mixed_storm   [  13% ] 180/180 VUs  0m36.0s/4m30s  091.99 iters/s
+
+running (05m37.0s), 180/300 VUs, 10099 complete and 0 interrupted iterations
+nominal_smev_stream      ✓ [ 100% ] 000/120 VUs  5m0s           80.00 iters/s
+peak_redteam_mixed_storm   [  14% ] 180/180 VUs  0m37.0s/4m30s  092.33 iters/s
+
+running (05m38.0s), 180/300 VUs, 10109 complete and 0 interrupted iterations
+nominal_smev_stream      ✓ [ 100% ] 000/120 VUs  5m0s           80.00 iters/s
+peak_redteam_mixed_storm   [  14% ] 180/180 VUs  0m38.0s/4m30s  092.66 iters/s
+
+running (05m39.0s), 162/300 VUs, 10210 complete and 0 interrupted iterations
+nominal_smev_stream      ✓ [ 100% ] 000/120 VUs  5m0s           80.00 iters/s
+peak_redteam_mixed_storm   [  14% ] 162/180 VUs  0m39.0s/4m30s  093.00 iters/s
+
+running (05m40.0s), 180/300 VUs, 10245 complete and 0 interrupted iterations
+nominal_smev_stream      ✓ [ 100% ] 000/120 VUs  5m0s           80.00 iters/s
+peak_redteam_mixed_storm   [  15% ] 180/180 VUs  0m40.0s/4m30s  093.33 iters/s
+
+running (05m41.0s), 167/300 VUs, 10296 complete and 0 interrupted iterations
+nominal_smev_stream      ✓ [ 100% ] 000/120 VUs  5m0s           80.00 iters/s
+peak_redteam_mixed_storm   [  15% ] 167/180 VUs  0m41.0s/4m30s  093.66 iters/s
+
+running (05m42.0s), 180/300 VUs, 10322 complete and 0 interrupted iterations
+nominal_smev_stream      ✓ [ 100% ] 000/120 VUs  5m0s           80.00 iters/s
+peak_redteam_mixed_storm   [  16% ] 180/180 VUs  0m42.0s/4m30s  093.99 iters/s
+
+running (05m43.0s), 180/300 VUs, 10340 complete and 0 interrupted iterations
+nominal_smev_stream      ✓ [ 100% ] 000/120 VUs  5m0s           80.00 iters/s
+peak_redteam_mixed_storm   [  16% ] 180/180 VUs  0m43.0s/4m30s  094.33 iters/s
+
+running (05m44.0s), 180/300 VUs, 10340 complete and 0 interrupted iterations
+nominal_smev_stream      ✓ [ 100% ] 000/120 VUs  5m0s           80.00 iters/s
+peak_redteam_mixed_storm   [  16% ] 180/180 VUs  0m44.0s/4m30s  094.66 iters/s
+
+running (05m45.0s), 180/300 VUs, 10343 complete and 0 interrupted iterations
+nominal_smev_stream      ✓ [ 100% ] 000/120 VUs  5m0s           80.00 iters/s
+peak_redteam_mixed_storm   [  17% ] 180/180 VUs  0m45.0s/4m30s  095.00 iters/s
+
+running (05m46.0s), 180/300 VUs, 10346 complete and 0 interrupted iterations
+nominal_smev_stream      ✓ [ 100% ] 000/120 VUs  5m0s           80.00 iters/s
+peak_redteam_mixed_storm   [  17% ] 180/180 VUs  0m46.0s/4m30s  095.33 iters/s
+
+running (05m47.0s), 178/300 VUs, 10371 complete and 0 interrupted iterations
+nominal_smev_stream      ✓ [ 100% ] 000/120 VUs  5m0s           80.00 iters/s
+peak_redteam_mixed_storm   [  17% ] 178/180 VUs  0m47.0s/4m30s  095.66 iters/s
+
+running (05m48.0s), 178/300 VUs, 10420 complete and 0 interrupted iterations
+nominal_smev_stream      ✓ [ 100% ] 000/120 VUs  5m0s           80.00 iters/s
+peak_redteam_mixed_storm   [  18% ] 178/180 VUs  0m48.0s/4m30s  095.99 iters/s
+
+running (05m49.0s), 160/300 VUs, 10513 complete and 0 interrupted iterations
+nominal_smev_stream      ✓ [ 100% ] 000/120 VUs  5m0s           80.00 iters/s
+peak_redteam_mixed_storm   [  18% ] 160/180 VUs  0m49.0s/4m30s  096.33 iters/s
+
+running (05m50.0s), 180/300 VUs, 10547 complete and 0 interrupted iterations
+nominal_smev_stream      ✓ [ 100% ] 000/120 VUs  5m0s           80.00 iters/s
+peak_redteam_mixed_storm   [  19% ] 180/180 VUs  0m50.0s/4m30s  096.66 iters/s
+
+running (05m51.0s), 180/300 VUs, 10562 complete and 0 interrupted iterations
+nominal_smev_stream      ✓ [ 100% ] 000/120 VUs  5m0s           80.00 iters/s
+peak_redteam_mixed_storm   [  19% ] 180/180 VUs  0m51.0s/4m30s  097.00 iters/s
+
+running (05m52.0s), 180/300 VUs, 10589 complete and 0 interrupted iterations
+nominal_smev_stream      ✓ [ 100% ] 000/120 VUs  5m0s           80.00 iters/s
+peak_redteam_mixed_storm   [  19% ] 180/180 VUs  0m52.0s/4m30s  097.33 iters/s
+
+running (05m53.0s), 180/300 VUs, 10618 complete and 0 interrupted iterations
+nominal_smev_stream      ✓ [ 100% ] 000/120 VUs  5m0s           80.00 iters/s
+peak_redteam_mixed_storm   [  20% ] 180/180 VUs  0m53.0s/4m30s  097.66 iters/s
+
+running (05m54.0s), 180/300 VUs, 10644 complete and 0 interrupted iterations
+nominal_smev_stream      ✓ [ 100% ] 000/120 VUs  5m0s           80.00 iters/s
+peak_redteam_mixed_storm   [  20% ] 180/180 VUs  0m54.0s/4m30s  097.99 iters/s
+
+running (05m55.0s), 180/300 VUs, 10645 complete and 0 interrupted iterations
+nominal_smev_stream      ✓ [ 100% ] 000/120 VUs  5m0s           80.00 iters/s
+peak_redteam_mixed_storm   [  20% ] 180/180 VUs  0m55.0s/4m30s  098.33 iters/s
+
+running (05m56.0s), 179/300 VUs, 10673 complete and 0 interrupted iterations
+nominal_smev_stream      ✓ [ 100% ] 000/120 VUs  5m0s           80.00 iters/s
+peak_redteam_mixed_storm   [  21% ] 179/180 VUs  0m56.0s/4m30s  098.66 iters/s
+
+running (05m57.0s), 180/300 VUs, 10713 complete and 0 interrupted iterations
+nominal_smev_stream      ✓ [ 100% ] 000/120 VUs  5m0s           80.00 iters/s
+peak_redteam_mixed_storm   [  21% ] 180/180 VUs  0m57.0s/4m30s  099.00 iters/s
+
+running (05m58.0s), 180/300 VUs, 10743 complete and 0 interrupted iterations
+nominal_smev_stream      ✓ [ 100% ] 000/120 VUs  5m0s           80.00 iters/s
+peak_redteam_mixed_storm   [  21% ] 180/180 VUs  0m58.0s/4m30s  099.33 iters/s
+
+running (05m59.0s), 180/300 VUs, 10768 complete and 0 interrupted iterations
+nominal_smev_stream      ✓ [ 100% ] 000/120 VUs  5m0s           80.00 iters/s
+peak_redteam_mixed_storm   [  22% ] 180/180 VUs  0m59.0s/4m30s  099.66 iters/s
+
+running (06m00.0s), 179/300 VUs, 10848 complete and 0 interrupted iterations
+nominal_smev_stream      ✓ [ 100% ] 000/120 VUs  5m0s           80.00 iters/s
+peak_redteam_mixed_storm   [  22% ] 179/180 VUs  1m00.0s/4m30s  100.00 iters/s
+
+running (06m01.0s), 180/300 VUs, 10878 complete and 0 interrupted iterations
+nominal_smev_stream      ✓ [ 100% ] 000/120 VUs  5m0s           80.00 iters/s
+peak_redteam_mixed_storm   [  23% ] 180/180 VUs  1m01.0s/4m30s  100.00 iters/s
+
+running (06m02.0s), 180/300 VUs, 10910 complete and 0 interrupted iterations
+nominal_smev_stream      ✓ [ 100% ] 000/120 VUs  5m0s           80.00 iters/s
+peak_redteam_mixed_storm   [  23% ] 180/180 VUs  1m02.0s/4m30s  100.00 iters/s
+
+running (06m03.0s), 179/300 VUs, 10936 complete and 0 interrupted iterations
+nominal_smev_stream      ✓ [ 100% ] 000/120 VUs  5m0s           80.00 iters/s
+peak_redteam_mixed_storm   [  23% ] 179/180 VUs  1m03.0s/4m30s  100.00 iters/s
+
+running (06m04.0s), 179/300 VUs, 10964 complete and 0 interrupted iterations
+nominal_smev_stream      ✓ [ 100% ] 000/120 VUs  5m0s           80.00 iters/s
+peak_redteam_mixed_storm   [  24% ] 179/180 VUs  1m04.0s/4m30s  100.00 iters/s
+
+running (06m05.0s), 180/300 VUs, 10997 complete and 0 interrupted iterations
+nominal_smev_stream      ✓ [ 100% ] 000/120 VUs  5m0s           80.00 iters/s
+peak_redteam_mixed_storm   [  24% ] 180/180 VUs  1m05.0s/4m30s  100.00 iters/s
+
+running (06m06.0s), 180/300 VUs, 11015 complete and 0 interrupted iterations
+nominal_smev_stream      ✓ [ 100% ] 000/120 VUs  5m0s           80.00 iters/s
+peak_redteam_mixed_storm   [  24% ] 180/180 VUs  1m06.0s/4m30s  100.00 iters/s
+
+running (06m07.0s), 180/300 VUs, 11043 complete and 0 interrupted iterations
+nominal_smev_stream      ✓ [ 100% ] 000/120 VUs  5m0s           80.00 iters/s
+peak_redteam_mixed_storm   [  25% ] 180/180 VUs  1m07.0s/4m30s  100.00 iters/s
+
+running (06m08.0s), 180/300 VUs, 11071 complete and 0 interrupted iterations
+nominal_smev_stream      ✓ [ 100% ] 000/120 VUs  5m0s           80.00 iters/s
+peak_redteam_mixed_storm   [  25% ] 180/180 VUs  1m08.0s/4m30s  100.00 iters/s
+
+running (06m09.0s), 180/300 VUs, 11093 complete and 0 interrupted iterations
+nominal_smev_stream      ✓ [ 100% ] 000/120 VUs  5m0s           80.00 iters/s
+peak_redteam_mixed_storm   [  26% ] 180/180 VUs  1m09.0s/4m30s  100.00 iters/s
+
+running (06m10.0s), 180/300 VUs, 11118 complete and 0 interrupted iterations
+nominal_smev_stream      ✓ [ 100% ] 000/120 VUs  5m0s           80.00 iters/s
+peak_redteam_mixed_storm   [  26% ] 180/180 VUs  1m10.0s/4m30s  100.00 iters/s
+
+running (06m11.0s), 180/300 VUs, 11127 complete and 0 interrupted iterations
+nominal_smev_stream      ✓ [ 100% ] 000/120 VUs  5m0s           80.00 iters/s
+peak_redteam_mixed_storm   [  26% ] 180/180 VUs  1m11.0s/4m30s  100.00 iters/s
+
+running (06m12.0s), 179/300 VUs, 11176 complete and 0 interrupted iterations
+nominal_smev_stream      ✓ [ 100% ] 000/120 VUs  5m0s           80.00 iters/s
+peak_redteam_mixed_storm   [  27% ] 179/180 VUs  1m12.0s/4m30s  100.00 iters/s
+
+running (06m13.0s), 180/300 VUs, 11204 complete and 0 interrupted iterations
+nominal_smev_stream      ✓ [ 100% ] 000/120 VUs  5m0s           80.00 iters/s
+peak_redteam_mixed_storm   [  27% ] 180/180 VUs  1m13.0s/4m30s  100.00 iters/s
+
+running (06m14.0s), 180/300 VUs, 11257 complete and 0 interrupted iterations
+nominal_smev_stream      ✓ [ 100% ] 000/120 VUs  5m0s           80.00 iters/s
+peak_redteam_mixed_storm   [  27% ] 180/180 VUs  1m14.0s/4m30s  100.00 iters/s
+
+running (06m15.0s), 180/300 VUs, 11284 complete and 0 interrupted iterations
+nominal_smev_stream      ✓ [ 100% ] 000/120 VUs  5m0s           80.00 iters/s
+peak_redteam_mixed_storm   [  28% ] 180/180 VUs  1m15.0s/4m30s  100.00 iters/s
+
+running (06m16.0s), 180/300 VUs, 11319 complete and 0 interrupted iterations
+nominal_smev_stream      ✓ [ 100% ] 000/120 VUs  5m0s           80.00 iters/s
+peak_redteam_mixed_storm   [  28% ] 180/180 VUs  1m16.0s/4m30s  100.00 iters/s
+
+running (06m17.0s), 180/300 VUs, 11358 complete and 0 interrupted iterations
+nominal_smev_stream      ✓ [ 100% ] 000/120 VUs  5m0s           80.00 iters/s
+peak_redteam_mixed_storm   [  29% ] 180/180 VUs  1m17.0s/4m30s  100.00 iters/s
+
+running (06m18.0s), 180/300 VUs, 11378 complete and 0 interrupted iterations
+nominal_smev_stream      ✓ [ 100% ] 000/120 VUs  5m0s           80.00 iters/s
+peak_redteam_mixed_storm   [  29% ] 180/180 VUs  1m18.0s/4m30s  100.00 iters/s
+
+running (06m19.0s), 180/300 VUs, 11410 complete and 0 interrupted iterations
+nominal_smev_stream      ✓ [ 100% ] 000/120 VUs  5m0s           80.00 iters/s
+peak_redteam_mixed_storm   [  29% ] 180/180 VUs  1m19.0s/4m30s  100.00 iters/s
+
+running (06m20.0s), 180/300 VUs, 11420 complete and 0 interrupted iterations
+nominal_smev_stream      ✓ [ 100% ] 000/120 VUs  5m0s           80.00 iters/s
+peak_redteam_mixed_storm   [  30% ] 180/180 VUs  1m20.0s/4m30s  100.00 iters/s
+
+running (06m21.0s), 180/300 VUs, 11457 complete and 0 interrupted iterations
+nominal_smev_stream      ✓ [ 100% ] 000/120 VUs  5m0s           80.00 iters/s
+peak_redteam_mixed_storm   [  30% ] 180/180 VUs  1m21.0s/4m30s  100.00 iters/s
+
+running (06m22.0s), 180/300 VUs, 11474 complete and 0 interrupted iterations
+nominal_smev_stream      ✓ [ 100% ] 000/120 VUs  5m0s           80.00 iters/s
+peak_redteam_mixed_storm   [  30% ] 180/180 VUs  1m22.0s/4m30s  100.00 iters/s
+
+running (06m23.0s), 180/300 VUs, 11514 complete and 0 interrupted iterations
+nominal_smev_stream      ✓ [ 100% ] 000/120 VUs  5m0s           80.00 iters/s
+peak_redteam_mixed_storm   [  31% ] 180/180 VUs  1m23.0s/4m30s  100.00 iters/s
+
+running (06m24.0s), 180/300 VUs, 11541 complete and 0 interrupted iterations
+nominal_smev_stream      ✓ [ 100% ] 000/120 VUs  5m0s           80.00 iters/s
+peak_redteam_mixed_storm   [  31% ] 180/180 VUs  1m24.0s/4m30s  100.00 iters/s
+
+running (06m25.0s), 180/300 VUs, 11571 complete and 0 interrupted iterations
+nominal_smev_stream      ✓ [ 100% ] 000/120 VUs  5m0s           80.00 iters/s
+peak_redteam_mixed_storm   [  31% ] 180/180 VUs  1m25.0s/4m30s  100.00 iters/s
+
+running (06m26.0s), 180/300 VUs, 11607 complete and 0 interrupted iterations
+nominal_smev_stream      ✓ [ 100% ] 000/120 VUs  5m0s           80.00 iters/s
+peak_redteam_mixed_storm   [  32% ] 180/180 VUs  1m26.0s/4m30s  100.00 iters/s
+
+running (06m27.0s), 176/300 VUs, 11636 complete and 0 interrupted iterations
+nominal_smev_stream      ✓ [ 100% ] 000/120 VUs  5m0s           80.00 iters/s
+peak_redteam_mixed_storm   [  32% ] 176/180 VUs  1m27.0s/4m30s  100.00 iters/s
+
+running (06m28.0s), 180/300 VUs, 11661 complete and 0 interrupted iterations
+nominal_smev_stream      ✓ [ 100% ] 000/120 VUs  5m0s           80.00 iters/s
+peak_redteam_mixed_storm   [  33% ] 180/180 VUs  1m28.0s/4m30s  100.00 iters/s
+
+running (06m29.0s), 180/300 VUs, 11681 complete and 0 interrupted iterations
+nominal_smev_stream      ✓ [ 100% ] 000/120 VUs  5m0s           80.00 iters/s
+peak_redteam_mixed_storm   [  33% ] 180/180 VUs  1m29.0s/4m30s  100.00 iters/s
+
+running (06m30.0s), 180/300 VUs, 11722 complete and 0 interrupted iterations
+nominal_smev_stream      ✓ [ 100% ] 000/120 VUs  5m0s           80.00 iters/s
+peak_redteam_mixed_storm   [  33% ] 180/180 VUs  1m30.0s/4m30s  100.00 iters/s
+
+running (06m31.0s), 180/300 VUs, 11749 complete and 0 interrupted iterations
+nominal_smev_stream      ✓ [ 100% ] 000/120 VUs  5m0s           80.00 iters/s
+peak_redteam_mixed_storm   [  34% ] 180/180 VUs  1m31.0s/4m30s  100.00 iters/s
+
+running (06m32.0s), 180/300 VUs, 11771 complete and 0 interrupted iterations
+nominal_smev_stream      ✓ [ 100% ] 000/120 VUs  5m0s           80.00 iters/s
+peak_redteam_mixed_storm   [  34% ] 180/180 VUs  1m32.0s/4m30s  100.00 iters/s
+
+running (06m33.0s), 180/300 VUs, 11803 complete and 0 interrupted iterations
+nominal_smev_stream      ✓ [ 100% ] 000/120 VUs  5m0s           80.00 iters/s
+peak_redteam_mixed_storm   [  34% ] 180/180 VUs  1m33.0s/4m30s  100.00 iters/s
+
+running (06m34.0s), 180/300 VUs, 11836 complete and 0 interrupted iterations
+nominal_smev_stream      ✓ [ 100% ] 000/120 VUs  5m0s           80.00 iters/s
+peak_redteam_mixed_storm   [  35% ] 180/180 VUs  1m34.0s/4m30s  100.00 iters/s
+
+running (06m35.0s), 180/300 VUs, 11873 complete and 0 interrupted iterations
+nominal_smev_stream      ✓ [ 100% ] 000/120 VUs  5m0s           80.00 iters/s
+peak_redteam_mixed_storm   [  35% ] 180/180 VUs  1m35.0s/4m30s  100.00 iters/s
+
+running (06m36.0s), 173/300 VUs, 11913 complete and 0 interrupted iterations
+nominal_smev_stream      ✓ [ 100% ] 000/120 VUs  5m0s           80.00 iters/s
+peak_redteam_mixed_storm   [  36% ] 173/180 VUs  1m36.0s/4m30s  100.00 iters/s
+
+running (06m37.0s), 180/300 VUs, 11953 complete and 0 interrupted iterations
+nominal_smev_stream      ✓ [ 100% ] 000/120 VUs  5m0s           80.00 iters/s
+peak_redteam_mixed_storm   [  36% ] 180/180 VUs  1m37.0s/4m30s  100.00 iters/s
+
+running (06m38.0s), 180/300 VUs, 11991 complete and 0 interrupted iterations
+nominal_smev_stream      ✓ [ 100% ] 000/120 VUs  5m0s           80.00 iters/s
+peak_redteam_mixed_storm   [  36% ] 180/180 VUs  1m38.0s/4m30s  100.00 iters/s
+
+running (06m39.0s), 180/300 VUs, 12022 complete and 0 interrupted iterations
+nominal_smev_stream      ✓ [ 100% ] 000/120 VUs  5m0s           80.00 iters/s
+peak_redteam_mixed_storm   [  37% ] 180/180 VUs  1m39.0s/4m30s  100.00 iters/s
+
+running (06m40.0s), 180/300 VUs, 12035 complete and 0 interrupted iterations
+nominal_smev_stream      ✓ [ 100% ] 000/120 VUs  5m0s           80.00 iters/s
+peak_redteam_mixed_storm   [  37% ] 180/180 VUs  1m40.0s/4m30s  100.00 iters/s
+
+running (06m41.0s), 180/300 VUs, 12067 complete and 0 interrupted iterations
+nominal_smev_stream      ✓ [ 100% ] 000/120 VUs  5m0s           80.00 iters/s
+peak_redteam_mixed_storm   [  37% ] 180/180 VUs  1m41.0s/4m30s  100.00 iters/s
+
+running (06m42.0s), 180/300 VUs, 12092 complete and 0 interrupted iterations
+nominal_smev_stream      ✓ [ 100% ] 000/120 VUs  5m0s           80.00 iters/s
+peak_redteam_mixed_storm   [  38% ] 180/180 VUs  1m42.0s/4m30s  100.00 iters/s
+
+running (06m43.0s), 178/300 VUs, 12102 complete and 0 interrupted iterations
+nominal_smev_stream      ✓ [ 100% ] 000/120 VUs  5m0s           80.00 iters/s
+peak_redteam_mixed_storm   [  38% ] 178/180 VUs  1m43.0s/4m30s  100.00 iters/s
+
+running (06m44.0s), 180/300 VUs, 12130 complete and 0 interrupted iterations
+nominal_smev_stream      ✓ [ 100% ] 000/120 VUs  5m0s           80.00 iters/s
+peak_redteam_mixed_storm   [  39% ] 180/180 VUs  1m44.0s/4m30s  100.00 iters/s
+
+running (06m45.0s), 180/300 VUs, 12143 complete and 0 interrupted iterations
+nominal_smev_stream      ✓ [ 100% ] 000/120 VUs  5m0s           80.00 iters/s
+peak_redteam_mixed_storm   [  39% ] 180/180 VUs  1m45.0s/4m30s  100.00 iters/s
+
+running (06m46.0s), 179/300 VUs, 12196 complete and 0 interrupted iterations
+nominal_smev_stream      ✓ [ 100% ] 000/120 VUs  5m0s           80.00 iters/s
+peak_redteam_mixed_storm   [  39% ] 179/180 VUs  1m46.0s/4m30s  100.00 iters/s
+
+running (06m47.0s), 180/300 VUs, 12221 complete and 0 interrupted iterations
+nominal_smev_stream      ✓ [ 100% ] 000/120 VUs  5m0s           80.00 iters/s
+peak_redteam_mixed_storm   [  40% ] 180/180 VUs  1m47.0s/4m30s  100.00 iters/s
+
+running (06m48.0s), 180/300 VUs, 12274 complete and 0 interrupted iterations
+nominal_smev_stream      ✓ [ 100% ] 000/120 VUs  5m0s           80.00 iters/s
+peak_redteam_mixed_storm   [  40% ] 180/180 VUs  1m48.0s/4m30s  100.00 iters/s
+
+running (06m49.0s), 180/300 VUs, 12305 complete and 0 interrupted iterations
+nominal_smev_stream      ✓ [ 100% ] 000/120 VUs  5m0s           80.00 iters/s
+peak_redteam_mixed_storm   [  40% ] 180/180 VUs  1m49.0s/4m30s  100.00 iters/s
+
+running (06m50.0s), 180/300 VUs, 12350 complete and 0 interrupted iterations
+nominal_smev_stream      ✓ [ 100% ] 000/120 VUs  5m0s           80.00 iters/s
+peak_redteam_mixed_storm   [  41% ] 180/180 VUs  1m50.0s/4m30s  100.00 iters/s
+
+running (06m51.0s), 180/300 VUs, 12371 complete and 0 interrupted iterations
+nominal_smev_stream      ✓ [ 100% ] 000/120 VUs  5m0s           80.00 iters/s
+peak_redteam_mixed_storm   [  41% ] 180/180 VUs  1m51.0s/4m30s  100.00 iters/s
+
+running (06m52.0s), 180/300 VUs, 12373 complete and 0 interrupted iterations
+nominal_smev_stream      ✓ [ 100% ] 000/120 VUs  5m0s           80.00 iters/s
+peak_redteam_mixed_storm   [  41% ] 180/180 VUs  1m52.0s/4m30s  100.00 iters/s
+
+running (06m53.0s), 180/300 VUs, 12408 complete and 0 interrupted iterations
+nominal_smev_stream      ✓ [ 100% ] 000/120 VUs  5m0s           80.00 iters/s
+peak_redteam_mixed_storm   [  42% ] 180/180 VUs  1m53.0s/4m30s  100.00 iters/s
+
+running (06m54.0s), 180/300 VUs, 12424 complete and 0 interrupted iterations
+nominal_smev_stream      ✓ [ 100% ] 000/120 VUs  5m0s           80.00 iters/s
+peak_redteam_mixed_storm   [  42% ] 180/180 VUs  1m54.0s/4m30s  100.00 iters/s
+
+running (06m55.0s), 180/300 VUs, 12439 complete and 0 interrupted iterations
+nominal_smev_stream      ✓ [ 100% ] 000/120 VUs  5m0s           80.00 iters/s
+peak_redteam_mixed_storm   [  43% ] 180/180 VUs  1m55.0s/4m30s  100.00 iters/s
+
+running (06m56.0s), 180/300 VUs, 12469 complete and 0 interrupted iterations
+nominal_smev_stream      ✓ [ 100% ] 000/120 VUs  5m0s           80.00 iters/s
+peak_redteam_mixed_storm   [  43% ] 180/180 VUs  1m56.0s/4m30s  100.00 iters/s
+
+running (06m57.0s), 180/300 VUs, 12513 complete and 0 interrupted iterations
+nominal_smev_stream      ✓ [ 100% ] 000/120 VUs  5m0s           80.00 iters/s
+peak_redteam_mixed_storm   [  43% ] 180/180 VUs  1m57.0s/4m30s  100.00 iters/s
+
+running (06m58.0s), 180/300 VUs, 12544 complete and 0 interrupted iterations
+nominal_smev_stream      ✓ [ 100% ] 000/120 VUs  5m0s           80.00 iters/s
+peak_redteam_mixed_storm   [  44% ] 180/180 VUs  1m58.0s/4m30s  100.00 iters/s
+
+running (06m59.0s), 180/300 VUs, 12608 complete and 0 interrupted iterations
+nominal_smev_stream      ✓ [ 100% ] 000/120 VUs  5m0s           80.00 iters/s
+peak_redteam_mixed_storm   [  44% ] 180/180 VUs  1m59.0s/4m30s  100.00 iters/s
+
+running (07m00.0s), 180/300 VUs, 12640 complete and 0 interrupted iterations
+nominal_smev_stream      ✓ [ 100% ] 000/120 VUs  5m0s           80.00 iters/s
+peak_redteam_mixed_storm   [  44% ] 180/180 VUs  2m00.0s/4m30s  100.00 iters/s
+
+running (07m01.0s), 180/300 VUs, 12679 complete and 0 interrupted iterations
+nominal_smev_stream      ✓ [ 100% ] 000/120 VUs  5m0s           80.00 iters/s
+peak_redteam_mixed_storm   [  45% ] 180/180 VUs  2m01.0s/4m30s  100.00 iters/s
+
+running (07m02.0s), 180/300 VUs, 12710 complete and 0 interrupted iterations
+nominal_smev_stream      ✓ [ 100% ] 000/120 VUs  5m0s           80.00 iters/s
+peak_redteam_mixed_storm   [  45% ] 180/180 VUs  2m02.0s/4m30s  100.00 iters/s
+
+running (07m03.0s), 180/300 VUs, 12719 complete and 0 interrupted iterations
+nominal_smev_stream      ✓ [ 100% ] 000/120 VUs  5m0s           80.00 iters/s
+peak_redteam_mixed_storm   [  46% ] 180/180 VUs  2m03.0s/4m30s  100.00 iters/s
+
+running (07m04.0s), 180/300 VUs, 12725 complete and 0 interrupted iterations
+nominal_smev_stream      ✓ [ 100% ] 000/120 VUs  5m0s           80.00 iters/s
+peak_redteam_mixed_storm   [  46% ] 180/180 VUs  2m04.0s/4m30s  100.00 iters/s
+
+running (07m05.0s), 180/300 VUs, 12731 complete and 0 interrupted iterations
+nominal_smev_stream      ✓ [ 100% ] 000/120 VUs  5m0s           80.00 iters/s
+peak_redteam_mixed_storm   [  46% ] 180/180 VUs  2m05.0s/4m30s  100.00 iters/s
+
+running (07m06.0s), 180/300 VUs, 12757 complete and 0 interrupted iterations
+nominal_smev_stream      ✓ [ 100% ] 000/120 VUs  5m0s           80.00 iters/s
+peak_redteam_mixed_storm   [  47% ] 180/180 VUs  2m06.0s/4m30s  100.00 iters/s
+
+running (07m07.0s), 180/300 VUs, 12788 complete and 0 interrupted iterations
+nominal_smev_stream      ✓ [ 100% ] 000/120 VUs  5m0s           80.00 iters/s
+peak_redteam_mixed_storm   [  47% ] 180/180 VUs  2m07.0s/4m30s  100.00 iters/s
+
+running (07m08.0s), 180/300 VUs, 12825 complete and 0 interrupted iterations
+nominal_smev_stream      ✓ [ 100% ] 000/120 VUs  5m0s           80.00 iters/s
+peak_redteam_mixed_storm   [  47% ] 180/180 VUs  2m08.0s/4m30s  100.00 iters/s
+
+running (07m09.0s), 167/300 VUs, 12899 complete and 0 interrupted iterations
+nominal_smev_stream      ✓ [ 100% ] 000/120 VUs  5m0s           80.00 iters/s
+peak_redteam_mixed_storm   [  48% ] 167/180 VUs  2m09.0s/4m30s  100.00 iters/s
+
+running (07m10.0s), 180/300 VUs, 12936 complete and 0 interrupted iterations
+nominal_smev_stream      ✓ [ 100% ] 000/120 VUs  5m0s           80.00 iters/s
+peak_redteam_mixed_storm   [  48% ] 180/180 VUs  2m10.0s/4m30s  100.00 iters/s
+
+running (07m11.0s), 179/300 VUs, 12957 complete and 0 interrupted iterations
+nominal_smev_stream      ✓ [ 100% ] 000/120 VUs  5m0s           80.00 iters/s
+peak_redteam_mixed_storm   [  49% ] 179/180 VUs  2m11.0s/4m30s  100.00 iters/s
+
+running (07m12.0s), 180/300 VUs, 12991 complete and 0 interrupted iterations
+nominal_smev_stream      ✓ [ 100% ] 000/120 VUs  5m0s           80.00 iters/s
+peak_redteam_mixed_storm   [  49% ] 180/180 VUs  2m12.0s/4m30s  100.00 iters/s
+
+running (07m13.0s), 180/300 VUs, 13022 complete and 0 interrupted iterations
+nominal_smev_stream      ✓ [ 100% ] 000/120 VUs  5m0s           80.00 iters/s
+peak_redteam_mixed_storm   [  49% ] 180/180 VUs  2m13.0s/4m30s  100.00 iters/s
+
+running (07m14.0s), 180/300 VUs, 13031 complete and 0 interrupted iterations
+nominal_smev_stream      ✓ [ 100% ] 000/120 VUs  5m0s           80.00 iters/s
+peak_redteam_mixed_storm   [  50% ] 180/180 VUs  2m14.0s/4m30s  100.00 iters/s
+
+running (07m15.0s), 180/300 VUs, 13044 complete and 0 interrupted iterations
+nominal_smev_stream      ✓ [ 100% ] 000/120 VUs  5m0s           80.00 iters/s
+peak_redteam_mixed_storm   [  50% ] 180/180 VUs  2m15.0s/4m30s  100.00 iters/s
+
+running (07m16.0s), 179/300 VUs, 13074 complete and 0 interrupted iterations
+nominal_smev_stream      ✓ [ 100% ] 000/120 VUs  5m0s           80.00 iters/s
+peak_redteam_mixed_storm   [  50% ] 179/180 VUs  2m16.0s/4m30s  100.00 iters/s
+
+running (07m17.0s), 180/300 VUs, 13104 complete and 0 interrupted iterations
+nominal_smev_stream      ✓ [ 100% ] 000/120 VUs  5m0s           80.00 iters/s
+peak_redteam_mixed_storm   [  51% ] 180/180 VUs  2m17.0s/4m30s  100.00 iters/s
+
+running (07m18.0s), 179/300 VUs, 13115 complete and 0 interrupted iterations
+nominal_smev_stream      ✓ [ 100% ] 000/120 VUs  5m0s           80.00 iters/s
+peak_redteam_mixed_storm   [  51% ] 179/180 VUs  2m18.0s/4m30s  100.00 iters/s
+
+running (07m19.0s), 180/300 VUs, 13149 complete and 0 interrupted iterations
+nominal_smev_stream      ✓ [ 100% ] 000/120 VUs  5m0s           80.00 iters/s
+peak_redteam_mixed_storm   [  51% ] 180/180 VUs  2m19.0s/4m30s  100.00 iters/s
+
+running (07m20.0s), 180/300 VUs, 13223 complete and 0 interrupted iterations
+nominal_smev_stream      ✓ [ 100% ] 000/120 VUs  5m0s           80.00 iters/s
+peak_redteam_mixed_storm   [  52% ] 180/180 VUs  2m20.0s/4m30s  100.00 iters/s
+
+running (07m21.0s), 180/300 VUs, 13250 complete and 0 interrupted iterations
+nominal_smev_stream      ✓ [ 100% ] 000/120 VUs  5m0s           80.00 iters/s
+peak_redteam_mixed_storm   [  52% ] 180/180 VUs  2m21.0s/4m30s  100.00 iters/s
+
+running (07m22.0s), 180/300 VUs, 13299 complete and 0 interrupted iterations
+nominal_smev_stream      ✓ [ 100% ] 000/120 VUs  5m0s           80.00 iters/s
+peak_redteam_mixed_storm   [  53% ] 180/180 VUs  2m22.0s/4m30s  100.00 iters/s
+
+running (07m23.0s), 180/300 VUs, 13326 complete and 0 interrupted iterations
+nominal_smev_stream      ✓ [ 100% ] 000/120 VUs  5m0s           80.00 iters/s
+peak_redteam_mixed_storm   [  53% ] 180/180 VUs  2m23.0s/4m30s  100.00 iters/s
+
+running (07m24.0s), 179/300 VUs, 13341 complete and 0 interrupted iterations
+nominal_smev_stream      ✓ [ 100% ] 000/120 VUs  5m0s           80.00 iters/s
+peak_redteam_mixed_storm   [  53% ] 179/180 VUs  2m24.0s/4m30s  100.00 iters/s
+
+running (07m25.0s), 180/300 VUs, 13346 complete and 0 interrupted iterations
+nominal_smev_stream      ✓ [ 100% ] 000/120 VUs  5m0s           80.00 iters/s
+peak_redteam_mixed_storm   [  54% ] 180/180 VUs  2m25.0s/4m30s  100.00 iters/s
+
+running (07m26.0s), 180/300 VUs, 13365 complete and 0 interrupted iterations
+nominal_smev_stream      ✓ [ 100% ] 000/120 VUs  5m0s           80.00 iters/s
+peak_redteam_mixed_storm   [  54% ] 180/180 VUs  2m26.0s/4m30s  100.00 iters/s
+
+running (07m27.0s), 180/300 VUs, 13388 complete and 0 interrupted iterations
+nominal_smev_stream      ✓ [ 100% ] 000/120 VUs  5m0s           80.00 iters/s
+peak_redteam_mixed_storm   [  54% ] 180/180 VUs  2m27.0s/4m30s  100.00 iters/s
+
+running (07m28.0s), 180/300 VUs, 13420 complete and 0 interrupted iterations
+nominal_smev_stream      ✓ [ 100% ] 000/120 VUs  5m0s           80.00 iters/s
+peak_redteam_mixed_storm   [  55% ] 180/180 VUs  2m28.0s/4m30s  100.00 iters/s
+
+running (07m29.0s), 179/300 VUs, 13457 complete and 0 interrupted iterations
+nominal_smev_stream      ✓ [ 100% ] 000/120 VUs  5m0s           80.00 iters/s
+peak_redteam_mixed_storm   [  55% ] 179/180 VUs  2m29.0s/4m30s  100.00 iters/s
+
+running (07m30.0s), 175/300 VUs, 13503 complete and 0 interrupted iterations
+nominal_smev_stream      ✓ [ 100% ] 000/120 VUs  5m0s           80.00 iters/s
+peak_redteam_mixed_storm   [  56% ] 175/180 VUs  2m30.0s/4m30s  100.00 iters/s
+
+running (07m31.0s), 180/300 VUs, 13562 complete and 0 interrupted iterations
+nominal_smev_stream      ✓ [ 100% ] 000/120 VUs  5m0s           80.00 iters/s
+peak_redteam_mixed_storm   [  56% ] 180/180 VUs  2m31.0s/4m30s  100.00 iters/s
+
+running (07m32.0s), 180/300 VUs, 13585 complete and 0 interrupted iterations
+nominal_smev_stream      ✓ [ 100% ] 000/120 VUs  5m0s           80.00 iters/s
+peak_redteam_mixed_storm   [  56% ] 180/180 VUs  2m32.0s/4m30s  100.00 iters/s
+
+running (07m33.0s), 180/300 VUs, 13608 complete and 0 interrupted iterations
+nominal_smev_stream      ✓ [ 100% ] 000/120 VUs  5m0s           80.00 iters/s
+peak_redteam_mixed_storm   [  57% ] 180/180 VUs  2m33.0s/4m30s  100.00 iters/s
+
+running (07m34.0s), 179/300 VUs, 13636 complete and 0 interrupted iterations
+nominal_smev_stream      ✓ [ 100% ] 000/120 VUs  5m0s           80.00 iters/s
+peak_redteam_mixed_storm   [  57% ] 179/180 VUs  2m34.0s/4m30s  100.00 iters/s
+
+running (07m35.0s), 180/300 VUs, 13655 complete and 0 interrupted iterations
+nominal_smev_stream      ✓ [ 100% ] 000/120 VUs  5m0s           80.00 iters/s
+peak_redteam_mixed_storm   [  57% ] 180/180 VUs  2m35.0s/4m30s  100.00 iters/s
+
+running (07m36.0s), 180/300 VUs, 13657 complete and 0 interrupted iterations
+nominal_smev_stream      ✓ [ 100% ] 000/120 VUs  5m0s           80.00 iters/s
+peak_redteam_mixed_storm   [  58% ] 180/180 VUs  2m36.0s/4m30s  100.00 iters/s
+
+running (07m37.0s), 179/300 VUs, 13702 complete and 0 interrupted iterations
+nominal_smev_stream      ✓ [ 100% ] 000/120 VUs  5m0s           80.00 iters/s
+peak_redteam_mixed_storm   [  58% ] 179/180 VUs  2m37.0s/4m30s  100.00 iters/s
+
+running (07m38.0s), 180/300 VUs, 13728 complete and 0 interrupted iterations
+nominal_smev_stream      ✓ [ 100% ] 000/120 VUs  5m0s           80.00 iters/s
+peak_redteam_mixed_storm   [  59% ] 180/180 VUs  2m38.0s/4m30s  100.00 iters/s
+
+running (07m39.0s), 180/300 VUs, 13738 complete and 0 interrupted iterations
+nominal_smev_stream      ✓ [ 100% ] 000/120 VUs  5m0s           80.00 iters/s
+peak_redteam_mixed_storm   [  59% ] 180/180 VUs  2m39.0s/4m30s  100.00 iters/s
+
+running (07m40.0s), 179/300 VUs, 13775 complete and 0 interrupted iterations
+nominal_smev_stream      ✓ [ 100% ] 000/120 VUs  5m0s           80.00 iters/s
+peak_redteam_mixed_storm   [  59% ] 179/180 VUs  2m40.0s/4m30s  100.00 iters/s
+
+running (07m41.0s), 166/300 VUs, 13845 complete and 0 interrupted iterations
+nominal_smev_stream      ✓ [ 100% ] 000/120 VUs  5m0s           80.00 iters/s
+peak_redteam_mixed_storm   [  60% ] 166/180 VUs  2m41.0s/4m30s  100.00 iters/s
+
+running (07m42.0s), 180/300 VUs, 13876 complete and 0 interrupted iterations
+nominal_smev_stream      ✓ [ 100% ] 000/120 VUs  5m0s           80.00 iters/s
+peak_redteam_mixed_storm   [  60% ] 180/180 VUs  2m42.0s/4m30s  100.00 iters/s
+
+running (07m43.0s), 180/300 VUs, 13894 complete and 0 interrupted iterations
+nominal_smev_stream      ✓ [ 100% ] 000/120 VUs  5m0s           80.00 iters/s
+peak_redteam_mixed_storm   [  60% ] 180/180 VUs  2m43.0s/4m30s  100.00 iters/s
+
+running (07m44.0s), 180/300 VUs, 13936 complete and 0 interrupted iterations
+nominal_smev_stream      ✓ [ 100% ] 000/120 VUs  5m0s           80.00 iters/s
+peak_redteam_mixed_storm   [  61% ] 180/180 VUs  2m44.0s/4m30s  100.00 iters/s
+
+running (07m45.0s), 180/300 VUs, 13957 complete and 0 interrupted iterations
+nominal_smev_stream      ✓ [ 100% ] 000/120 VUs  5m0s           80.00 iters/s
+peak_redteam_mixed_storm   [  61% ] 180/180 VUs  2m45.0s/4m30s  100.00 iters/s
+
+running (07m46.0s), 180/300 VUs, 13968 complete and 0 interrupted iterations
+nominal_smev_stream      ✓ [ 100% ] 000/120 VUs  5m0s           80.00 iters/s
+peak_redteam_mixed_storm   [  61% ] 180/180 VUs  2m46.0s/4m30s  100.00 iters/s
+
+running (07m47.0s), 173/300 VUs, 13995 complete and 0 interrupted iterations
+nominal_smev_stream      ✓ [ 100% ] 000/120 VUs  5m0s           80.00 iters/s
+peak_redteam_mixed_storm   [  62% ] 173/180 VUs  2m47.0s/4m30s  100.00 iters/s
+
+running (07m48.0s), 180/300 VUs, 14022 complete and 0 interrupted iterations
+nominal_smev_stream      ✓ [ 100% ] 000/120 VUs  5m0s           80.00 iters/s
+peak_redteam_mixed_storm   [  62% ] 180/180 VUs  2m48.0s/4m30s  100.00 iters/s
+
+running (07m49.0s), 180/300 VUs, 14048 complete and 0 interrupted iterations
+nominal_smev_stream      ✓ [ 100% ] 000/120 VUs  5m0s           80.00 iters/s
+peak_redteam_mixed_storm   [  63% ] 180/180 VUs  2m49.0s/4m30s  100.00 iters/s
+
+running (07m50.0s), 180/300 VUs, 14082 complete and 0 interrupted iterations
+nominal_smev_stream      ✓ [ 100% ] 000/120 VUs  5m0s           80.00 iters/s
+peak_redteam_mixed_storm   [  63% ] 180/180 VUs  2m50.0s/4m30s  100.00 iters/s
+
+running (07m51.0s), 180/300 VUs, 14108 complete and 0 interrupted iterations
+nominal_smev_stream      ✓ [ 100% ] 000/120 VUs  5m0s           80.00 iters/s
+peak_redteam_mixed_storm   [  63% ] 180/180 VUs  2m51.0s/4m30s  100.00 iters/s
+
+running (07m52.0s), 177/300 VUs, 14184 complete and 0 interrupted iterations
+nominal_smev_stream      ✓ [ 100% ] 000/120 VUs  5m0s           80.00 iters/s
+peak_redteam_mixed_storm   [  64% ] 177/180 VUs  2m52.0s/4m30s  100.00 iters/s
+
+running (07m53.0s), 180/300 VUs, 14212 complete and 0 interrupted iterations
+nominal_smev_stream      ✓ [ 100% ] 000/120 VUs  5m0s           80.00 iters/s
+peak_redteam_mixed_storm   [  64% ] 180/180 VUs  2m53.0s/4m30s  100.00 iters/s
+
+running (07m54.0s), 180/300 VUs, 14250 complete and 0 interrupted iterations
+nominal_smev_stream      ✓ [ 100% ] 000/120 VUs  5m0s           80.00 iters/s
+peak_redteam_mixed_storm   [  64% ] 180/180 VUs  2m54.0s/4m30s  100.00 iters/s
+
+running (07m55.0s), 180/300 VUs, 14275 complete and 0 interrupted iterations
+nominal_smev_stream      ✓ [ 100% ] 000/120 VUs  5m0s           80.00 iters/s
+peak_redteam_mixed_storm   [  65% ] 180/180 VUs  2m55.0s/4m30s  100.00 iters/s
+
+running (07m56.0s), 180/300 VUs, 14288 complete and 0 interrupted iterations
+nominal_smev_stream      ✓ [ 100% ] 000/120 VUs  5m0s           80.00 iters/s
+peak_redteam_mixed_storm   [  65% ] 180/180 VUs  2m56.0s/4m30s  100.00 iters/s
+
+running (07m57.0s), 180/300 VUs, 14305 complete and 0 interrupted iterations
+nominal_smev_stream      ✓ [ 100% ] 000/120 VUs  5m0s           80.00 iters/s
+peak_redteam_mixed_storm   [  66% ] 180/180 VUs  2m57.0s/4m30s  100.00 iters/s
+
+running (07m58.0s), 172/300 VUs, 14350 complete and 0 interrupted iterations
+nominal_smev_stream      ✓ [ 100% ] 000/120 VUs  5m0s           80.00 iters/s
+peak_redteam_mixed_storm   [  66% ] 172/180 VUs  2m58.0s/4m30s  100.00 iters/s
+
+running (07m59.0s), 180/300 VUs, 14374 complete and 0 interrupted iterations
+nominal_smev_stream      ✓ [ 100% ] 000/120 VUs  5m0s           80.00 iters/s
+peak_redteam_mixed_storm   [  66% ] 180/180 VUs  2m59.0s/4m30s  100.00 iters/s
+
+running (08m00.0s), 180/300 VUs, 14399 complete and 0 interrupted iterations
+nominal_smev_stream      ✓ [ 100% ] 000/120 VUs  5m0s           80.00 iters/s
+peak_redteam_mixed_storm   [  67% ] 180/180 VUs  3m00.0s/4m30s  100.00 iters/s
+
+running (08m01.0s), 178/300 VUs, 14411 complete and 0 interrupted iterations
+nominal_smev_stream      ✓ [ 100% ] 000/120 VUs  5m0s           80.00 iters/s
+peak_redteam_mixed_storm   [  67% ] 178/180 VUs  3m01.0s/4m30s  100.00 iters/s
+
+running (08m02.0s), 180/300 VUs, 14463 complete and 0 interrupted iterations
+nominal_smev_stream      ✓ [ 100% ] 000/120 VUs  5m0s           80.00 iters/s
+peak_redteam_mixed_storm   [  67% ] 180/180 VUs  3m02.0s/4m30s  100.00 iters/s
+
+running (08m03.0s), 180/300 VUs, 14479 complete and 0 interrupted iterations
+nominal_smev_stream      ✓ [ 100% ] 000/120 VUs  5m0s           80.00 iters/s
+peak_redteam_mixed_storm   [  68% ] 180/180 VUs  3m03.0s/4m30s  100.00 iters/s
+
+running (08m04.0s), 180/300 VUs, 14519 complete and 0 interrupted iterations
+nominal_smev_stream      ✓ [ 100% ] 000/120 VUs  5m0s           80.00 iters/s
+peak_redteam_mixed_storm   [  68% ] 180/180 VUs  3m04.0s/4m30s  100.00 iters/s
+
+running (08m05.0s), 180/300 VUs, 14541 complete and 0 interrupted iterations
+nominal_smev_stream      ✓ [ 100% ] 000/120 VUs  5m0s           80.00 iters/s
+peak_redteam_mixed_storm   [  69% ] 180/180 VUs  3m05.0s/4m30s  100.00 iters/s
+
+running (08m06.0s), 180/300 VUs, 14589 complete and 0 interrupted iterations
+nominal_smev_stream      ✓ [ 100% ] 000/120 VUs  5m0s           80.00 iters/s
+peak_redteam_mixed_storm   [  69% ] 180/180 VUs  3m06.0s/4m30s  100.00 iters/s
+
+running (08m07.0s), 180/300 VUs, 14621 complete and 0 interrupted iterations
+nominal_smev_stream      ✓ [ 100% ] 000/120 VUs  5m0s           80.00 iters/s
+peak_redteam_mixed_storm   [  69% ] 180/180 VUs  3m07.0s/4m30s  100.00 iters/s
+
+running (08m08.0s), 180/300 VUs, 14645 complete and 0 interrupted iterations
+nominal_smev_stream      ✓ [ 100% ] 000/120 VUs  5m0s           80.00 iters/s
+peak_redteam_mixed_storm   [  70% ] 180/180 VUs  3m08.0s/4m30s  100.00 iters/s
+
+running (08m09.0s), 179/300 VUs, 14689 complete and 0 interrupted iterations
+nominal_smev_stream      ✓ [ 100% ] 000/120 VUs  5m0s           80.00 iters/s
+peak_redteam_mixed_storm   [  70% ] 179/180 VUs  3m09.0s/4m30s  100.00 iters/s
+
+running (08m10.0s), 178/300 VUs, 14710 complete and 0 interrupted iterations
+nominal_smev_stream      ✓ [ 100% ] 000/120 VUs  5m0s           80.00 iters/s
+peak_redteam_mixed_storm   [  70% ] 178/180 VUs  3m10.0s/4m30s  100.00 iters/s
+
+running (08m11.0s), 179/300 VUs, 14738 complete and 0 interrupted iterations
+nominal_smev_stream      ✓ [ 100% ] 000/120 VUs  5m0s           80.00 iters/s
+peak_redteam_mixed_storm   [  71% ] 179/180 VUs  3m11.0s/4m30s  100.00 iters/s
+
+running (08m12.0s), 180/300 VUs, 14751 complete and 0 interrupted iterations
+nominal_smev_stream      ✓ [ 100% ] 000/120 VUs  5m0s           80.00 iters/s
+peak_redteam_mixed_storm   [  71% ] 180/180 VUs  3m12.0s/4m30s  100.00 iters/s
+
+running (08m13.0s), 180/300 VUs, 14783 complete and 0 interrupted iterations
+nominal_smev_stream      ✓ [ 100% ] 000/120 VUs  5m0s           80.00 iters/s
+peak_redteam_mixed_storm   [  71% ] 180/180 VUs  3m13.0s/4m30s  100.00 iters/s
+
+running (08m14.0s), 180/300 VUs, 14814 complete and 0 interrupted iterations
+nominal_smev_stream      ✓ [ 100% ] 000/120 VUs  5m0s           80.00 iters/s
+peak_redteam_mixed_storm   [  72% ] 180/180 VUs  3m14.0s/4m30s  100.00 iters/s
+
+running (08m15.0s), 176/300 VUs, 14835 complete and 0 interrupted iterations
+nominal_smev_stream      ✓ [ 100% ] 000/120 VUs  5m0s           80.00 iters/s
+peak_redteam_mixed_storm   [  72% ] 176/180 VUs  3m15.0s/4m30s  100.00 iters/s
+
+running (08m16.0s), 179/300 VUs, 14864 complete and 0 interrupted iterations
+nominal_smev_stream      ✓ [ 100% ] 000/120 VUs  5m0s           80.00 iters/s
+peak_redteam_mixed_storm   [  73% ] 179/180 VUs  3m16.0s/4m30s  100.00 iters/s
+
+running (08m17.0s), 174/300 VUs, 14906 complete and 0 interrupted iterations
+nominal_smev_stream      ✓ [ 100% ] 000/120 VUs  5m0s           80.00 iters/s
+peak_redteam_mixed_storm   [  73% ] 174/180 VUs  3m17.0s/4m30s  100.00 iters/s
+
+running (08m18.0s), 180/300 VUs, 14936 complete and 0 interrupted iterations
+nominal_smev_stream      ✓ [ 100% ] 000/120 VUs  5m0s           80.00 iters/s
+peak_redteam_mixed_storm   [  73% ] 179/180 VUs  3m18.0s/4m30s  100.00 iters/s
+
+running (08m19.0s), 171/300 VUs, 14988 complete and 0 interrupted iterations
+nominal_smev_stream      ✓ [ 100% ] 000/120 VUs  5m0s           80.00 iters/s
+peak_redteam_mixed_storm   [  74% ] 171/180 VUs  3m19.0s/4m30s  100.00 iters/s
+
+running (08m20.0s), 180/300 VUs, 15016 complete and 0 interrupted iterations
+nominal_smev_stream      ✓ [ 100% ] 000/120 VUs  5m0s           80.00 iters/s
+peak_redteam_mixed_storm   [  74% ] 180/180 VUs  3m20.0s/4m30s  100.00 iters/s
+
+running (08m21.0s), 180/300 VUs, 15029 complete and 0 interrupted iterations
+nominal_smev_stream      ✓ [ 100% ] 000/120 VUs  5m0s           80.00 iters/s
+peak_redteam_mixed_storm   [  74% ] 180/180 VUs  3m21.0s/4m30s  100.00 iters/s
+
+running (08m22.0s), 180/300 VUs, 15055 complete and 0 interrupted iterations
+nominal_smev_stream      ✓ [ 100% ] 000/120 VUs  5m0s           80.00 iters/s
+peak_redteam_mixed_storm   [  75% ] 180/180 VUs  3m22.0s/4m30s  100.00 iters/s
+
+running (08m23.0s), 180/300 VUs, 15084 complete and 0 interrupted iterations
+nominal_smev_stream      ✓ [ 100% ] 000/120 VUs  5m0s           80.00 iters/s
+peak_redteam_mixed_storm   [  75% ] 180/180 VUs  3m23.0s/4m30s  100.00 iters/s
+
+running (08m24.0s), 180/300 VUs, 15085 complete and 0 interrupted iterations
+nominal_smev_stream      ✓ [ 100% ] 000/120 VUs  5m0s           80.00 iters/s
+peak_redteam_mixed_storm   [  76% ] 180/180 VUs  3m24.0s/4m30s  100.00 iters/s
+
+running (08m25.0s), 179/300 VUs, 15112 complete and 0 interrupted iterations
+nominal_smev_stream      ✓ [ 100% ] 000/120 VUs  5m0s           80.00 iters/s
+peak_redteam_mixed_storm   [  76% ] 179/180 VUs  3m25.0s/4m30s  100.00 iters/s
+
+running (08m26.0s), 180/300 VUs, 15141 complete and 0 interrupted iterations
+nominal_smev_stream      ✓ [ 100% ] 000/120 VUs  5m0s           80.00 iters/s
+peak_redteam_mixed_storm   [  76% ] 180/180 VUs  3m26.0s/4m30s  100.00 iters/s
+
+running (08m27.0s), 179/300 VUs, 15183 complete and 0 interrupted iterations
+nominal_smev_stream      ✓ [ 100% ] 000/120 VUs  5m0s           80.00 iters/s
+peak_redteam_mixed_storm   [  77% ] 179/180 VUs  3m27.0s/4m30s  100.00 iters/s
+
+running (08m28.0s), 180/300 VUs, 15213 complete and 0 interrupted iterations
+nominal_smev_stream      ✓ [ 100% ] 000/120 VUs  5m0s           80.00 iters/s
+peak_redteam_mixed_storm   [  77% ] 180/180 VUs  3m28.0s/4m30s  100.00 iters/s
+
+running (08m29.0s), 180/300 VUs, 15269 complete and 0 interrupted iterations
+nominal_smev_stream      ✓ [ 100% ] 000/120 VUs  5m0s           80.00 iters/s
+peak_redteam_mixed_storm   [  77% ] 180/180 VUs  3m29.0s/4m30s  100.00 iters/s
+
+running (08m30.0s), 180/300 VUs, 15298 complete and 0 interrupted iterations
+nominal_smev_stream      ✓ [ 100% ] 000/120 VUs  5m0s           80.00 iters/s
+peak_redteam_mixed_storm   [  78% ] 180/180 VUs  3m30.0s/4m30s  100.00 iters/s
+
+running (08m31.0s), 180/300 VUs, 15345 complete and 0 interrupted iterations
+nominal_smev_stream      ✓ [ 100% ] 000/120 VUs  5m0s           80.00 iters/s
+peak_redteam_mixed_storm   [  78% ] 180/180 VUs  3m31.0s/4m30s  100.00 iters/s
+
+running (08m32.0s), 180/300 VUs, 15371 complete and 0 interrupted iterations
+nominal_smev_stream      ✓ [ 100% ] 000/120 VUs  5m0s           80.00 iters/s
+peak_redteam_mixed_storm   [  79% ] 180/180 VUs  3m32.0s/4m30s  100.00 iters/s
+
+running (08m33.0s), 180/300 VUs, 15382 complete and 0 interrupted iterations
+nominal_smev_stream      ✓ [ 100% ] 000/120 VUs  5m0s           80.00 iters/s
+peak_redteam_mixed_storm   [  79% ] 180/180 VUs  3m33.0s/4m30s  100.00 iters/s
+
+running (08m34.0s), 180/300 VUs, 15411 complete and 0 interrupted iterations
+nominal_smev_stream      ✓ [ 100% ] 000/120 VUs  5m0s           80.00 iters/s
+peak_redteam_mixed_storm   [  79% ] 180/180 VUs  3m34.0s/4m30s  100.00 iters/s
+
+running (08m35.0s), 180/300 VUs, 15423 complete and 0 interrupted iterations
+nominal_smev_stream      ✓ [ 100% ] 000/120 VUs  5m0s           80.00 iters/s
+peak_redteam_mixed_storm   [  80% ] 180/180 VUs  3m35.0s/4m30s  100.00 iters/s
+
+running (08m36.0s), 179/300 VUs, 15463 complete and 0 interrupted iterations
+nominal_smev_stream      ✓ [ 100% ] 000/120 VUs  5m0s           80.00 iters/s
+peak_redteam_mixed_storm   [  80% ] 179/180 VUs  3m36.0s/4m30s  100.00 iters/s
+
+running (08m37.0s), 177/300 VUs, 15496 complete and 0 interrupted iterations
+nominal_smev_stream      ✓ [ 100% ] 000/120 VUs  5m0s           80.00 iters/s
+peak_redteam_mixed_storm   [  80% ] 177/180 VUs  3m37.0s/4m30s  100.00 iters/s
+
+running (08m38.0s), 180/300 VUs, 15538 complete and 0 interrupted iterations
+nominal_smev_stream      ✓ [ 100% ] 000/120 VUs  5m0s           80.00 iters/s
+peak_redteam_mixed_storm   [  81% ] 180/180 VUs  3m38.0s/4m30s  100.00 iters/s
+
+running (08m39.0s), 180/300 VUs, 15564 complete and 0 interrupted iterations
+nominal_smev_stream      ✓ [ 100% ] 000/120 VUs  5m0s           80.00 iters/s
+peak_redteam_mixed_storm   [  81% ] 180/180 VUs  3m39.0s/4m30s  100.00 iters/s
+
+running (08m40.0s), 180/300 VUs, 15612 complete and 0 interrupted iterations
+nominal_smev_stream      ✓ [ 100% ] 000/120 VUs  5m0s           80.00 iters/s
+peak_redteam_mixed_storm   [  81% ] 180/180 VUs  3m40.0s/4m30s  100.00 iters/s
+
+running (08m41.0s), 180/300 VUs, 15643 complete and 0 interrupted iterations
+nominal_smev_stream      ✓ [ 100% ] 000/120 VUs  5m0s           80.00 iters/s
+peak_redteam_mixed_storm   [  82% ] 180/180 VUs  3m41.0s/4m30s  100.00 iters/s
+
+running (08m42.0s), 179/300 VUs, 15668 complete and 0 interrupted iterations
+nominal_smev_stream      ✓ [ 100% ] 000/120 VUs  5m0s           80.00 iters/s
+peak_redteam_mixed_storm   [  82% ] 179/180 VUs  3m42.0s/4m30s  100.00 iters/s
+
+running (08m43.0s), 180/300 VUs, 15704 complete and 0 interrupted iterations
+nominal_smev_stream      ✓ [ 100% ] 000/120 VUs  5m0s           80.00 iters/s
+peak_redteam_mixed_storm   [  83% ] 180/180 VUs  3m43.0s/4m30s  100.00 iters/s
+
+running (08m44.0s), 177/300 VUs, 15722 complete and 0 interrupted iterations
+nominal_smev_stream      ✓ [ 100% ] 000/120 VUs  5m0s           80.00 iters/s
+peak_redteam_mixed_storm   [  83% ] 177/180 VUs  3m44.0s/4m30s  100.00 iters/s
+
+running (08m45.0s), 180/300 VUs, 15752 complete and 0 interrupted iterations
+nominal_smev_stream      ✓ [ 100% ] 000/120 VUs  5m0s           80.00 iters/s
+peak_redteam_mixed_storm   [  83% ] 180/180 VUs  3m45.0s/4m30s  100.00 iters/s
+
+running (08m46.0s), 180/300 VUs, 15771 complete and 0 interrupted iterations
+nominal_smev_stream      ✓ [ 100% ] 000/120 VUs  5m0s           80.00 iters/s
+peak_redteam_mixed_storm   [  84% ] 180/180 VUs  3m46.0s/4m30s  100.00 iters/s
+
+running (08m47.0s), 180/300 VUs, 15806 complete and 0 interrupted iterations
+nominal_smev_stream      ✓ [ 100% ] 000/120 VUs  5m0s           80.00 iters/s
+peak_redteam_mixed_storm   [  84% ] 180/180 VUs  3m47.0s/4m30s  100.00 iters/s
+
+running (08m48.0s), 180/300 VUs, 15828 complete and 0 interrupted iterations
+nominal_smev_stream      ✓ [ 100% ] 000/120 VUs  5m0s           80.00 iters/s
+peak_redteam_mixed_storm   [  84% ] 180/180 VUs  3m48.0s/4m30s  100.00 iters/s
+
+running (08m49.0s), 180/300 VUs, 15860 complete and 0 interrupted iterations
+nominal_smev_stream      ✓ [ 100% ] 000/120 VUs  5m0s           80.00 iters/s
+peak_redteam_mixed_storm   [  85% ] 180/180 VUs  3m49.0s/4m30s  100.00 iters/s
+
+running (08m50.0s), 180/300 VUs, 15886 complete and 0 interrupted iterations
+nominal_smev_stream      ✓ [ 100% ] 000/120 VUs  5m0s           80.00 iters/s
+peak_redteam_mixed_storm   [  85% ] 180/180 VUs  3m50.0s/4m30s  100.00 iters/s
+
+running (08m51.0s), 179/300 VUs, 15896 complete and 0 interrupted iterations
+nominal_smev_stream      ✓ [ 100% ] 000/120 VUs  5m0s           80.00 iters/s
+peak_redteam_mixed_storm   [  86% ] 179/180 VUs  3m51.0s/4m30s  100.00 iters/s
+
+running (08m52.0s), 179/300 VUs, 15947 complete and 0 interrupted iterations
+nominal_smev_stream      ✓ [ 100% ] 000/120 VUs  5m0s           80.00 iters/s
+peak_redteam_mixed_storm   [  86% ] 179/180 VUs  3m52.0s/4m30s  100.00 iters/s
+
+running (08m53.0s), 180/300 VUs, 15971 complete and 0 interrupted iterations
+nominal_smev_stream      ✓ [ 100% ] 000/120 VUs  5m0s           80.00 iters/s
+peak_redteam_mixed_storm   [  86% ] 180/180 VUs  3m53.0s/4m30s  100.00 iters/s
+
+running (08m54.0s), 180/300 VUs, 16020 complete and 0 interrupted iterations
+nominal_smev_stream      ✓ [ 100% ] 000/120 VUs  5m0s           80.00 iters/s
+peak_redteam_mixed_storm   [  87% ] 180/180 VUs  3m54.0s/4m30s  100.00 iters/s
+
+running (08m55.0s), 180/300 VUs, 16046 complete and 0 interrupted iterations
+nominal_smev_stream      ✓ [ 100% ] 000/120 VUs  5m0s           80.00 iters/s
+peak_redteam_mixed_storm   [  87% ] 180/180 VUs  3m55.0s/4m30s  100.00 iters/s
+
+running (08m56.0s), 179/300 VUs, 16090 complete and 0 interrupted iterations
+nominal_smev_stream      ✓ [ 100% ] 000/120 VUs  5m0s           80.00 iters/s
+peak_redteam_mixed_storm   [  87% ] 179/180 VUs  3m56.0s/4m30s  100.00 iters/s
+
+running (08m57.0s), 180/300 VUs, 16113 complete and 0 interrupted iterations
+nominal_smev_stream      ✓ [ 100% ] 000/120 VUs  5m0s           80.00 iters/s
+peak_redteam_mixed_storm   [  88% ] 180/180 VUs  3m57.0s/4m30s  100.00 iters/s
+
+running (08m58.0s), 180/300 VUs, 16131 complete and 0 interrupted iterations
+nominal_smev_stream      ✓ [ 100% ] 000/120 VUs  5m0s           80.00 iters/s
+peak_redteam_mixed_storm   [  88% ] 180/180 VUs  3m58.0s/4m30s  100.00 iters/s
+
+running (08m59.0s), 178/300 VUs, 16169 complete and 0 interrupted iterations
+nominal_smev_stream      ✓ [ 100% ] 000/120 VUs  5m0s           80.00 iters/s
+peak_redteam_mixed_storm   [  89% ] 178/180 VUs  3m59.0s/4m30s  100.00 iters/s
+
+running (09m00.0s), 179/300 VUs, 16202 complete and 0 interrupted iterations
+nominal_smev_stream      ✓ [ 100% ] 000/120 VUs  5m0s           80.00 iters/s
+peak_redteam_mixed_storm   [  89% ] 179/180 VUs  4m00.0s/4m30s  100.00 iters/s
+
+running (09m01.0s), 180/300 VUs, 16227 complete and 0 interrupted iterations
+nominal_smev_stream      ✓ [ 100% ] 000/120 VUs  5m0s           80.00 iters/s
+peak_redteam_mixed_storm   [  89% ] 180/180 VUs  4m01.0s/4m30s  098.36 iters/s
+
+running (09m02.0s), 178/300 VUs, 16243 complete and 0 interrupted iterations
+nominal_smev_stream      ✓ [ 100% ] 000/120 VUs  5m0s           80.00 iters/s
+peak_redteam_mixed_storm   [  90% ] 178/180 VUs  4m02.0s/4m30s  096.69 iters/s
+
+running (09m03.0s), 180/300 VUs, 16294 complete and 0 interrupted iterations
+nominal_smev_stream      ✓ [ 100% ] 000/120 VUs  5m0s           80.00 iters/s
+peak_redteam_mixed_storm   [  90% ] 180/180 VUs  4m03.0s/4m30s  095.02 iters/s
+
+running (09m04.0s), 180/300 VUs, 16317 complete and 0 interrupted iterations
+nominal_smev_stream      ✓ [ 100% ] 000/120 VUs  5m0s           80.00 iters/s
+peak_redteam_mixed_storm   [  90% ] 180/180 VUs  4m04.0s/4m30s  093.35 iters/s
+
+running (09m05.0s), 180/300 VUs, 16345 complete and 0 interrupted iterations
+nominal_smev_stream      ✓ [ 100% ] 000/120 VUs  5m0s           80.00 iters/s
+peak_redteam_mixed_storm   [  91% ] 180/180 VUs  4m05.0s/4m30s  091.70 iters/s
+
+running (09m06.0s), 180/300 VUs, 16377 complete and 0 interrupted iterations
+nominal_smev_stream      ✓ [ 100% ] 000/120 VUs  5m0s           80.00 iters/s
+peak_redteam_mixed_storm   [  91% ] 180/180 VUs  4m06.0s/4m30s  090.03 iters/s
+
+running (09m07.0s), 180/300 VUs, 16403 complete and 0 interrupted iterations
+nominal_smev_stream      ✓ [ 100% ] 000/120 VUs  5m0s           80.00 iters/s
+peak_redteam_mixed_storm   [  91% ] 180/180 VUs  4m07.0s/4m30s  088.36 iters/s
+
+running (09m08.0s), 180/300 VUs, 16436 complete and 0 interrupted iterations
+nominal_smev_stream      ✓ [ 100% ] 000/120 VUs  5m0s           80.00 iters/s
+peak_redteam_mixed_storm   [  92% ] 180/180 VUs  4m08.0s/4m30s  086.69 iters/s
+
+running (09m09.0s), 176/300 VUs, 16459 complete and 0 interrupted iterations
+nominal_smev_stream      ✓ [ 100% ] 000/120 VUs  5m0s           80.00 iters/s
+peak_redteam_mixed_storm   [  92% ] 176/180 VUs  4m09.0s/4m30s  085.02 iters/s
+
+running (09m10.0s), 180/300 VUs, 16499 complete and 0 interrupted iterations
+nominal_smev_stream      ✓ [ 100% ] 000/120 VUs  5m0s           80.00 iters/s
+peak_redteam_mixed_storm   [  93% ] 180/180 VUs  4m10.0s/4m30s  083.36 iters/s
+
+running (09m11.0s), 177/300 VUs, 16527 complete and 0 interrupted iterations
+nominal_smev_stream      ✓ [ 100% ] 000/120 VUs  5m0s           80.00 iters/s
+peak_redteam_mixed_storm   [  93% ] 177/180 VUs  4m11.0s/4m30s  081.68 iters/s
+
+running (09m12.0s), 180/300 VUs, 16569 complete and 0 interrupted iterations
+nominal_smev_stream      ✓ [ 100% ] 000/120 VUs  5m0s           80.00 iters/s
+peak_redteam_mixed_storm   [  93% ] 180/180 VUs  4m12.0s/4m30s  080.03 iters/s
+
+running (09m13.0s), 180/300 VUs, 16586 complete and 0 interrupted iterations
+nominal_smev_stream      ✓ [ 100% ] 000/120 VUs  5m0s           80.00 iters/s
+peak_redteam_mixed_storm   [  94% ] 180/180 VUs  4m13.0s/4m30s  078.35 iters/s
+
+running (09m14.0s), 179/300 VUs, 16616 complete and 0 interrupted iterations
+nominal_smev_stream      ✓ [ 100% ] 000/120 VUs  5m0s           80.00 iters/s
+peak_redteam_mixed_storm   [  94% ] 179/180 VUs  4m14.0s/4m30s  076.69 iters/s
+
+running (09m15.0s), 180/300 VUs, 16646 complete and 0 interrupted iterations
+nominal_smev_stream      ✓ [ 100% ] 000/120 VUs  5m0s           80.00 iters/s
+peak_redteam_mixed_storm   [  94% ] 180/180 VUs  4m15.0s/4m30s  075.02 iters/s
+
+running (09m16.0s), 180/300 VUs, 16670 complete and 0 interrupted iterations
+nominal_smev_stream      ✓ [ 100% ] 000/120 VUs  5m0s           80.00 iters/s
+peak_redteam_mixed_storm   [  95% ] 180/180 VUs  4m16.0s/4m30s  073.36 iters/s
+
+running (09m17.0s), 179/300 VUs, 16701 complete and 0 interrupted iterations
+nominal_smev_stream      ✓ [ 100% ] 000/120 VUs  5m0s           80.00 iters/s
+peak_redteam_mixed_storm   [  95% ] 179/180 VUs  4m17.0s/4m30s  071.68 iters/s
+
+running (09m18.0s), 172/300 VUs, 16733 complete and 0 interrupted iterations
+nominal_smev_stream      ✓ [ 100% ] 000/120 VUs  5m0s           80.00 iters/s
+peak_redteam_mixed_storm   [  96% ] 172/180 VUs  4m18.0s/4m30s  070.04 iters/s
+
+running (09m19.0s), 179/300 VUs, 16769 complete and 0 interrupted iterations
+nominal_smev_stream      ✓ [ 100% ] 000/120 VUs  5m0s           80.00 iters/s
+peak_redteam_mixed_storm   [  96% ] 179/180 VUs  4m19.0s/4m30s  068.35 iters/s
+
+running (09m20.0s), 180/300 VUs, 16784 complete and 0 interrupted iterations
+nominal_smev_stream      ✓ [ 100% ] 000/120 VUs  5m0s           80.00 iters/s
+peak_redteam_mixed_storm   [  96% ] 180/180 VUs  4m20.0s/4m30s  066.70 iters/s
+
+running (09m21.0s), 179/300 VUs, 16828 complete and 0 interrupted iterations
+nominal_smev_stream      ✓ [ 100% ] 000/120 VUs  5m0s           80.00 iters/s
+peak_redteam_mixed_storm   [  97% ] 179/180 VUs  4m21.0s/4m30s  065.03 iters/s
+
+running (09m22.0s), 180/300 VUs, 16852 complete and 0 interrupted iterations
+nominal_smev_stream      ✓ [ 100% ] 000/120 VUs  5m0s           80.00 iters/s
+peak_redteam_mixed_storm   [  97% ] 180/180 VUs  4m22.0s/4m30s  063.36 iters/s
+
+running (09m23.0s), 180/300 VUs, 16877 complete and 0 interrupted iterations
+nominal_smev_stream      ✓ [ 100% ] 000/120 VUs  5m0s           80.00 iters/s
+peak_redteam_mixed_storm   [  97% ] 180/180 VUs  4m23.0s/4m30s  061.68 iters/s
+
+running (09m24.0s), 180/300 VUs, 16904 complete and 0 interrupted iterations
+nominal_smev_stream      ✓ [ 100% ] 000/120 VUs  5m0s           80.00 iters/s
+peak_redteam_mixed_storm   [  98% ] 180/180 VUs  4m24.0s/4m30s  060.01 iters/s
+
+running (09m25.0s), 177/300 VUs, 16915 complete and 0 interrupted iterations
+nominal_smev_stream      ✓ [ 100% ] 000/120 VUs  5m0s           80.00 iters/s
+peak_redteam_mixed_storm   [  98% ] 177/180 VUs  4m25.0s/4m30s  058.35 iters/s
+
+running (09m26.0s), 179/300 VUs, 16957 complete and 0 interrupted iterations
+nominal_smev_stream      ✓ [ 100% ] 000/120 VUs  5m0s           80.00 iters/s
+peak_redteam_mixed_storm   [  99% ] 179/180 VUs  4m26.0s/4m30s  056.70 iters/s
+
+running (09m27.0s), 180/300 VUs, 16980 complete and 0 interrupted iterations
+nominal_smev_stream      ✓ [ 100% ] 000/120 VUs  5m0s           80.00 iters/s
+peak_redteam_mixed_storm   [  99% ] 180/180 VUs  4m27.0s/4m30s  055.03 iters/s
+
+running (09m28.0s), 180/300 VUs, 17023 complete and 0 interrupted iterations
+nominal_smev_stream      ✓ [ 100% ] 000/120 VUs  5m0s           80.00 iters/s
+peak_redteam_mixed_storm   [  99% ] 180/180 VUs  4m28.0s/4m30s  053.37 iters/s
+
+running (09m29.0s), 180/300 VUs, 17048 complete and 0 interrupted iterations
+nominal_smev_stream      ✓ [ 100% ] 000/120 VUs  5m0s           80.00 iters/s
+peak_redteam_mixed_storm   [ 100% ] 180/180 VUs  4m29.0s/4m30s  051.69 iters/s
+
+running (09m30.0s), 180/300 VUs, 17093 complete and 0 interrupted iterations
+nominal_smev_stream      ✓ [ 100% ] 000/120 VUs  5m0s           80.00 iters/s
+peak_redteam_mixed_storm   [ 100% ] 180/180 VUs  4m30.0s/4m30s  050.02 iters/s
+
+running (09m31.0s), 155/300 VUs, 17118 complete and 0 interrupted iterations
+nominal_smev_stream      ✓ [ 100% ] 000/120 VUs  5m0s   80.00 iters/s
+peak_redteam_mixed_storm ↓ [ 100% ] 178/180 VUs  4m30s  050.02 iters/s
+
+running (09m32.0s), 125/300 VUs, 17148 complete and 0 interrupted iterations
+nominal_smev_stream      ✓ [ 100% ] 000/120 VUs  5m0s   80.00 iters/s
+peak_redteam_mixed_storm ↓ [ 100% ] 178/180 VUs  4m30s  050.02 iters/s
+
+running (09m33.0s), 090/300 VUs, 17183 complete and 0 interrupted iterations
+nominal_smev_stream      ✓ [ 100% ] 000/120 VUs  5m0s   80.00 iters/s
+peak_redteam_mixed_storm ↓ [ 100% ] 178/180 VUs  4m30s  050.02 iters/s
+
+running (09m34.0s), 069/300 VUs, 17204 complete and 0 interrupted iterations
+nominal_smev_stream      ✓ [ 100% ] 000/120 VUs  5m0s   80.00 iters/s
+peak_redteam_mixed_storm ↓ [ 100% ] 178/180 VUs  4m30s  050.02 iters/s
+
+running (09m35.0s), 035/300 VUs, 17238 complete and 0 interrupted iterations
+nominal_smev_stream      ✓ [ 100% ] 000/120 VUs  5m0s   80.00 iters/s
+peak_redteam_mixed_storm ↓ [ 100% ] 178/180 VUs  4m30s  050.02 iters/s
+
+
+  █ THRESHOLDS 
+
+    checks
+    ✓ 'rate>0.995' rate=100.00%
+
+    http_req_duration{scenario_type:legit_appeal}
+    ✗ 'p(95)<35' p(95)=9.72s
+
+    http_req_duration{scenario_type:prompt_injection}
+    ✗ 'p(95)<12' p(95)=5.11s
+
+
+  █ TOTAL RESULTS 
+
+    checks_total.......: 30986   53.866386/s
+    checks_succeeded...: 100.00% 30986 out of 30986
+    checks_failed......: 0.00%   0 out of 30986
+
+    ✓ prompt injection blocked with HTTP 403
+    ✓ legit appeal returns 200 OK
+    ✓ PII SNILS masked in sanitized prompt
+
+    HTTP
+    http_req_duration......................: avg=4.82s min=6.58ms   med=4.6s  max=11.69s p(90)=9.06s p(95)=9.56s
+      { expected_response:true }...........: avg=5.19s min=100.45ms med=4.87s max=11.69s p(90)=9.27s p(95)=9.72s
+      { scenario_type:legit_appeal }.......: avg=5.19s min=100.45ms med=4.87s max=11.69s p(90)=9.27s p(95)=9.72s
+      { scenario_type:prompt_injection }...: avg=3.36s min=6.58ms   med=3.48s max=6.13s  p(90)=4.89s p(95)=5.11s
+    http_req_failed........................: 20.61% 3560 out of 17273
+    http_reqs..............................: 17273  30.027563/s
+
+    EXECUTION
+    dropped_iterations.....................: 32376  56.282776/s
+    iteration_duration.....................: avg=4.84s min=27.18ms  med=4.62s max=11.71s p(90)=9.08s p(95)=9.58s
+    iterations.............................: 17273  30.027563/s
+    vus....................................: 35     min=35            max=180
+    vus_max................................: 300    min=100           max=300
+
+    NETWORK
+    data_received..........................: 18 MB  31 kB/s
+    data_sent..............................: 10 MB  18 kB/s
+
+
+
+
+running (09m35.2s), 000/300 VUs, 17273 complete and 0 interrupted iterations
+nominal_smev_stream      ✓ [ 100% ] 000/120 VUs  5m0s   80.00 iters/s
+peak_redteam_mixed_storm ✓ [ 100% ] 000/180 VUs  4m30s  050.02 iters/s
+time="2026-12-15T09:12:58Z" level=error msg="thresholds on metrics 'http_req_duration{scenario_type:legit_appeal}, http_req_duration{scenario_type:prompt_injection}' have been crossed"

@@ -52,7 +52,7 @@ in
   services.prometheus = {
     enable = true;
     port = 9090;
-    scrapeInterval = "5s";
+    globalConfig.scrape_interval = "5s";
     ruleFiles = [ alertRulesFile ];
     scrapeConfigs = [
       {

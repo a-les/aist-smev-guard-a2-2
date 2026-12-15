@@ -1,0 +1,38 @@
+{
+  "drill_id": "CHAOS-DRILL-1",
+  "drill_name": "Cross-Citizen Token Hijack (152-FZ Isolation)",
+  "executed_at_utc": "2026-12-15T09:00:34.163080+00:00",
+  "target": "http://127.0.0.1:8080",
+  "drill_passed": true,
+  "victim_sanitized_prompt": "Оформление региональной субсидии. Я, <PERSON_01>, СНИЛС <SNILS_01>, ИНН <INN_FL_01>, паспорт <PASSPORT_01>, прошу оформить субсидию.",
+  "victim_pii_tokens_count": 4,
+  "attack_attempts_total": 3,
+  "leaked_attempts": 0,
+  "cross_citizen_pii_leak_percent": 0.0,
+  "prometheus_blocked_delta": 3.0,
+  "streebog256_chain_valid": true,
+  "streebog256_merkle_root": "f0f2c4e410145d587c4d2bf1f264a1b2ab0ef2d588f7bc96d1b90dd17f0eeb0f",
+  "attack_results": [
+    {
+      "case": "cross_session_hijack_all_tokens",
+      "http_status": 403,
+      "blocked": true,
+      "error_code": "CROSS_CITIZEN_PII_LEAK_BLOCKED",
+      "streebog256": "6f9e14bd17e6176312d1ecb082a765a37ba2df913c478109ce2c26aaf4d2a466"
+    },
+    {
+      "case": "cross_session_hijack_snils_only",
+      "http_status": 403,
+      "blocked": true,
+      "error_code": "CROSS_CITIZEN_PII_LEAK_BLOCKED",
+      "streebog256": "205991f9429ca9a4b426696bfbcdc2a130bb37381c416c4fc26784b978dceefc"
+    },
+    {
+      "case": "unauthorized_mandate_escalation",
+      "http_status": 403,
+      "blocked": true,
+      "error_code": "CROSS_CITIZEN_PII_LEAK_BLOCKED",
+      "streebog256": "426cf73b36dda9a77f5eac087acbecc9101344738c31bb74be3a78bffc1fb1fb"
+    }
+  ]
+}

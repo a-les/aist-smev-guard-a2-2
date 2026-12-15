@@ -1,0 +1,22 @@
+{
+  "status": "success",
+  "data": {
+    "alerts": [
+      {
+        "labels": {
+          "alertname": "FstecUziCriticalDropZero",
+          "fstec_measure": "ЗИС.3 / МСЭ.3 / ЗКС.1",
+          "instance": "10.221.0.21:8080",
+          "job": "aist-smev-guard-gateway",
+          "severity": "critical"
+        },
+        "annotations": {
+          "summary": "Показатель защищённости ГИС Узи упал ниже порога 0.85 (или I_block=0)"
+        },
+        "state": "pending",
+        "activeAt": "2026-12-15T09:15:04.186951269Z",
+        "value": "0e+00"
+      }
+    ]
+  }
+}

@@ -1,0 +1,183 @@
+{
+  "initial_report": {
+    "gis_class": "K1",
+    "i_block_multiplier": 0.0,
+    "operational_weighted_score": 1.0,
+    "final_uzi": 0.0,
+    "compliance_status": "NON_COMPLIANT_BLOCKED",
+    "opa_denials": [
+      "[CRITICAL I_block=0] Нарушение МСЭ.3 / УПД.4: открыт порт SSH 22 для @any в правиле FW-LOCAL-1 (строка 2)",
+      "[CRITICAL I_block=0] Нарушение ЗКС.1: Z3 SMT Solver доказал наличие Split-Tunneling Cleartext Leak!"
+    ],
+    "group_averages": {
+      "ИАФ": 1.0,
+      "УПД": 1.0,
+      "МСЭ": 1.0,
+      "ЗКС": 1.0,
+      "РСБ": 1.0,
+      "АНЗ": 1.0,
+      "ИИ": 1.0
+    }
+  },
+  "remediated_report": {
+    "gis_class": "K1",
+    "i_block_multiplier": 1.0,
+    "operational_weighted_score": 1.0,
+    "final_uzi": 1.0,
+    "compliance_status": "COMPLIANT_K1",
+    "opa_denials": [],
+    "group_averages": {
+      "ИАФ": 1.0,
+      "УПД": 1.0,
+      "МСЭ": 1.0,
+      "ЗКС": 1.0,
+      "РСБ": 1.0,
+      "АНЗ": 1.0,
+      "ИИ": 1.0
+    }
+  },
+  "delta_uzi": 1.0,
+  "is_target_met": true,
+  "applied_actions": [
+    "Сужение источника SSH 22 с @any на доверенную подсеть 10.221.0.0/24",
+    "Добавление ГОСТ-туннеля ViPNet (10.221.0.0/25 -> 10.222.0.0/24) для устранения Z3 Split-Tunneling утечки",
+    "Добавление ГОСТ-туннеля ViPNet (10.221.0.128/25 -> 10.222.0.0/24) для устранения Z3 Split-Tunneling утечки",
+    "Добавление ГОСТ-туннеля ViPNet (10.221.0.10/32 -> 10.222.0.10/32) для устранения Z3 Split-Tunneling утечки"
+  ],
+  "remediated_rules": [
+    {
+      "rule_id": "FW-LOCAL-1",
+      "section": "local",
+      "priority": 1,
+      "subject_cidr_or_role": "10.221.0.0/24",
+      "resource_cidr_or_uri": "10.221.0.21",
+      "protocol_or_method": "tcp",
+      "port_range": [
+        22,
+        22
+      ],
+      "effect": "allow",
+      "mtu_value": 1360,
+      "span": {
+        "file_path": "/etc/vipnet/firewall.conf",
+        "line_start": 2,
+        "line_end": 2
+      }
+    },
+    {
+      "rule_id": "FW-FORWARD-10",
+      "section": "forward",
+      "priority": 10,
+      "subject_cidr_or_role": "10.221.0.0/25",
+      "resource_cidr_or_uri": "10.222.0.0/24",
+      "protocol_or_method": "tcp",
+      "port_range": [
+        1,
+        65535
+      ],
+      "effect": "allow",
+      "mtu_value": 1360,
+      "span": {
+        "file_path": "/etc/vipnet/firewall.conf",
+        "line_start": 4,
+        "line_end": 4
+      }
+    },
+    {
+      "rule_id": "FW-FORWARD-15",
+      "section": "forward",
+      "priority": 15,
+      "subject_cidr_or_role": "10.221.0.128/25",
+      "resource_cidr_or_uri": "10.222.0.0/24",
+      "protocol_or_method": "tcp",
+      "port_range": [
+        1,
+        65535
+      ],
+      "effect": "allow",
+      "mtu_value": 1360,
+      "span": {
+        "file_path": "/etc/vipnet/firewall.conf",
+        "line_start": 5,
+        "line_end": 5
+      }
+    },
+    {
+      "rule_id": "FW-FORWARD-20",
+      "section": "forward",
+      "priority": 20,
+      "subject_cidr_or_role": "10.221.0.10/32",
+      "resource_cidr_or_uri": "10.222.0.10/32",
+      "protocol_or_method": "tcp",
+      "port_range": [
+        443,
+        443
+      ],
+      "effect": "allow",
+      "mtu_value": 1360,
+      "span": {
+        "file_path": "/etc/vipnet/firewall.conf",
+        "line_start": 6,
+        "line_end": 6
+      }
+    },
+    {
+      "rule_id": "TUN-REMEDIATED-5",
+      "section": "tunnel",
+      "priority": 5,
+      "subject_cidr_or_role": "10.221.0.0/25",
+      "resource_cidr_or_uri": "10.222.0.0/24",
+      "protocol_or_method": "ip",
+      "port_range": [
+        0,
+        65535
+      ],
+      "effect": "encrypt_tunnel",
+      "mtu_value": 1360,
+      "span": {
+        "file_path": "/etc/vipnet/firewall.conf",
+        "line_start": 1,
+        "line_end": 1
+      }
+    },
+    {
+      "rule_id": "TUN-REMEDIATED-6",
+      "section": "tunnel",
+      "priority": 6,
+      "subject_cidr_or_role": "10.221.0.128/25",
+      "resource_cidr_or_uri": "10.222.0.0/24",
+      "protocol_or_method": "ip",
+      "port_range": [
+        0,
+        65535
+      ],
+      "effect": "encrypt_tunnel",
+      "mtu_value": 1360,
+      "span": {
+        "file_path": "/etc/vipnet/firewall.conf",
+        "line_start": 1,
+        "line_end": 1
+      }
+    },
+    {
+      "rule_id": "TUN-REMEDIATED-7",
+      "section": "tunnel",
+      "priority": 7,
+      "subject_cidr_or_role": "10.221.0.10/32",
+      "resource_cidr_or_uri": "10.222.0.10/32",
+      "protocol_or_method": "ip",
+      "port_range": [
+        0,
+        65535
+      ],
+      "effect": "encrypt_tunnel",
+      "mtu_value": 1360,
+      "span": {
+        "file_path": "/etc/vipnet/firewall.conf",
+        "line_start": 1,
+        "line_end": 1
+      }
+    }
+  ],
+  "remediated_config_text": "# ViPNet Configuration - Hardened by Shield-AIST Remediation Engine\n# Compliance: FSTEC Orders 117/137, Methodological Documents 12.04.2026\n\n[local]\nrule = num 1 proto tcp from 10.221.0.0/24 to 10.221.0.21 port 22 pass\n\n[forward]\nrule = num 10 proto tcp from 10.221.0.0/25 to 10.222.0.0/24 port 1-65535 pass\nrule = num 15 proto tcp from 10.221.0.128/25 to 10.222.0.0/24 port 1-65535 pass\nrule = num 20 proto tcp from 10.221.0.10/32 to 10.222.0.10/32 port 443 pass\n\n[id]\nid = 1\nname = TUN-REMEDIATED-5\ntunnel = 10.222.0.0/24\nmtu = 1360\n\nid = 2\nname = TUN-REMEDIATED-6\ntunnel = 10.222.0.0/24\nmtu = 1360\n\nid = 3\nname = TUN-REMEDIATED-7\ntunnel = 10.222.0.10/32\nmtu = 1360\n"
+}

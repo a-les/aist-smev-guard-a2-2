@@ -1,0 +1,1 @@
+[DataTrove Curator A2.2] Завершено: {"raw_count": 13, "curated_count": 13, "train_count": 11, "val_count": 2, "domain_distribution": {"IAC_TOPOGUARD": 3, "RU_NORM_FSTEC": 4, "CITIZEN_APPEAL": 4, "PROMPT_SHIELD": 2}, "drop_reasons": {}, "output_dir": "data/curated"}

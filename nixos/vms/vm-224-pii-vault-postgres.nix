@@ -15,7 +15,7 @@
     package = pkgs.postgresql_16;
     enableTCPIP = true;
     settings = {
-      listen_addresses = "10.221.0.24,127.0.0.1";
+      listen_addresses = lib.mkForce "10.221.0.24,127.0.0.1";
       max_connections = 120;
       shared_buffers = "1024MB";
       work_mem = "16MB";

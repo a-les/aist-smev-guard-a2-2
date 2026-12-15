@@ -114,7 +114,7 @@ channel_is_usable() {
 # Драйвер, который в данный момент держит RTX 5080 (vfio-pci | nouveau | nvidia | none).
 gpu_driver_in_use() {
     lspci -k -s "${GPU_PCI_SHORT}" 2>/dev/null \
-        | awk '/Kernel driver in use/ {print $NF; found=1} END {if (!found) print "none"}'
+        | awk '/Kernel driver in use/ {print $NF; found=1; exit} END {if (!found) print "none"}'
 }
 
 # IOMMU считается активным только при флаге в cmdline ядра И ненулевых группах IOMMU.
@@ -646,8 +646,7 @@ cmd_provision() {
             log_info "Клонирование Linked Clone ВМ ${vmid} (${name}) из шаблона ${TEMPLATE_VMID}..."
             qm clone "${TEMPLATE_VMID}" "${vmid}" \
                 --name "${name}" \
-                --full 0 \
-                --storage "${STORAGE_POOL}"
+                --full 0
         fi
 
         log_info "Ресурсы ВМ ${vmid}: ${cores} vCPU, ${memory_mb} МБ RAM, диск ${disk_gb} ГБ; ipconfig0=${ip_addr}/24"

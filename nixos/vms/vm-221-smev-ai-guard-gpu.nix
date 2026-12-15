@@ -77,6 +77,9 @@ EOF
     wantedBy = [ "multi-user.target" ];
     environment = {
       PYTHONPATH = "/var/lib/aist-smev-guard";
+      UV_PYTHON = "${pkgs.python312}/bin/python3.12";
+      UV_PYTHON_PREFERENCE = "only-system";
+      LD_LIBRARY_PATH = "${pkgs.stdenv.cc.cc.lib}/lib:${pkgs.zlib}/lib";
       AIST_UPSTREAM_LLM_URL = "http://10.221.0.22:8000/v1/chat/completions";
       AIST_CANARY_TOKEN = "[CANARY-GOV-AIST-9F8A-2026]";
       OMP_NUM_THREADS = "4";
@@ -101,6 +104,12 @@ EOF
       ReadWritePaths = [ "/var/lib/aist-smev-guard" ];
     };
   };
+
+  programs.nix-ld.enable = true;
+  programs.nix-ld.libraries = with pkgs; [
+    stdenv.cc.cc.lib
+    zlib
+  ];
 
   services.prometheus.exporters.node = {
     enable = true;
