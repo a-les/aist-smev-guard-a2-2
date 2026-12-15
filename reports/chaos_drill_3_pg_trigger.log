@@ -1,2 +1,9 @@
-bash: -c: line 1: syntax error near unexpected token `('
-bash: -c: line 1: `ssh -o StrictHostKeyChecking=no -o ConnectTimeout=5 root@10.221.0.24 '\nsu - postgres -c "psql -d aist_smev_vault -c \'SELECT count(*) AS total_audit_rows, min(seq_id), max(seq_id) FROM fstec_security_audit_log;\'"\nsu - postgres -c "psql -d aist_smev_vault -c \'DELETE FROM fstec_security_audit_log WHERE seq_id = 1;\'" 2>&1 || true\nsu - postgres -c "psql -d aist_smev_vault -c \\"UPDATE fstec_security_audit_log SET event_type = \'TAMPERED\' WHERE seq_id = 1;\\"" 2>&1 || true\n''
+ total_audit_rows | min |  max  
+------------------+-----+-------
+            17278 |   1 | 17278
+(1 row)
+
+ERROR:  CRITICAL ГОСТ Р 59548-2022 VIOLATION: Модификация или удаление записей журнала fstec_security_audit_log строго запрещены (операция DELETE)!
+CONTEXT:  PL/pgSQL function forbid_fstec_audit_log_mutation() line 3 at RAISE
+ERROR:  CRITICAL ГОСТ Р 59548-2022 VIOLATION: Модификация или удаление записей журнала fstec_security_audit_log строго запрещены (операция UPDATE)!
+CONTEXT:  PL/pgSQL function forbid_fstec_audit_log_mutation() line 3 at RAISE

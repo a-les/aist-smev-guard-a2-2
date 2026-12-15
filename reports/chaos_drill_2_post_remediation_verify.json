@@ -1,85 +1,22 @@
 {
   "uzi_report": {
     "gis_class": "K1",
-    "i_block_multiplier": 0.0,
-    "operational_weighted_score": 1.0,
-    "final_uzi": 0.0,
-    "compliance_status": "NON_COMPLIANT_BLOCKED",
-    "opa_denials": [
-      "[CRITICAL I_block=0] Нарушение ЗКС.1: Z3 SMT Solver доказал наличие Split-Tunneling Cleartext Leak!"
-    ],
+    "i_block_multiplier": 1.0,
+    "operational_weighted_score": 0.984,
+    "final_uzi": 0.984,
+    "compliance_status": "COMPLIANT_K1",
+    "opa_denials": [],
     "group_averages": {
       "ИАФ": 1.0,
       "УПД": 1.0,
       "МСЭ": 1.0,
       "ЗКС": 1.0,
       "РСБ": 1.0,
-      "АНЗ": 1.0,
-      "ИИ": 1.0
+      "АНЗ": 0.9,
+      "ИИ": 0.95
     }
   },
-  "z3_findings": [
-    {
-      "finding_id": "Z3-LEAK-FW-FORWARD-10",
-      "rule_id": "FW-FORWARD-10",
-      "cwe_id": "CWE-319 (Cleartext Transmission of Sensitive GIS Data)",
-      "fstec_measure": "ЗКС.1 / МСЭ.3",
-      "severity": "CRITICAL",
-      "description": "CRITICAL ЗКС.1 Split-Tunneling Leak в FW-FORWARD-10: Z3 нашёл пакет 10.221.0.0 -> 10.222.0.0:2 (tcp), уходящий открытым текстом мимо туннеля ViPNet!",
-      "z3_counterexample": {
-        "leak_src_ip": "10.221.0.0",
-        "leak_dst_ip": "10.222.0.0",
-        "leak_dst_port": 2,
-        "protocol": "tcp"
-      },
-      "suggested_patch_diff": "+ [id]\n+ tunnel=10.222.0.0/24\n+ mtu=1360",
-      "span": {
-        "file_path": "/etc/vipnet/firewall.conf",
-        "line_start": 8,
-        "line_end": 8
-      }
-    },
-    {
-      "finding_id": "Z3-LEAK-FW-FORWARD-15",
-      "rule_id": "FW-FORWARD-15",
-      "cwe_id": "CWE-319 (Cleartext Transmission of Sensitive GIS Data)",
-      "fstec_measure": "ЗКС.1 / МСЭ.3",
-      "severity": "CRITICAL",
-      "description": "CRITICAL ЗКС.1 Split-Tunneling Leak в FW-FORWARD-15: Z3 нашёл пакет 10.221.0.128 -> 10.222.0.0:2 (tcp), уходящий открытым текстом мимо туннеля ViPNet!",
-      "z3_counterexample": {
-        "leak_src_ip": "10.221.0.128",
-        "leak_dst_ip": "10.222.0.0",
-        "leak_dst_port": 2,
-        "protocol": "tcp"
-      },
-      "suggested_patch_diff": "+ [id]\n+ tunnel=10.222.0.0/24\n+ mtu=1360",
-      "span": {
-        "file_path": "/etc/vipnet/firewall.conf",
-        "line_start": 9,
-        "line_end": 9
-      }
-    },
-    {
-      "finding_id": "Z3-SHADOW-FW-FORWARD-20",
-      "rule_id": "FW-FORWARD-20",
-      "cwe_id": "CWE-561 (Dead / Shadowed Firewall Rule)",
-      "fstec_measure": "МСЭ.1 / АНЗ.5",
-      "severity": "MEDIUM",
-      "description": "Правило FW-FORWARD-20 (строка 10) полностью затенено предшествующим правилом FW-FORWARD-10 (Z3 доказал UNSAT достижимости).",
-      "z3_counterexample": {
-        "z3_status": "UNSAT",
-        "protocol": "tcp",
-        "shadowing_type": "SINGLE_RULE",
-        "shadowed_by": "FW-FORWARD-10"
-      },
-      "suggested_patch_diff": "# Переместите более узкое правило FW-FORWARD-20 выше широкого правила FW-FORWARD-10",
-      "span": {
-        "file_path": "/etc/vipnet/firewall.conf",
-        "line_start": 10,
-        "line_end": 10
-      }
-    }
-  ],
+  "z3_findings": [],
   "sarif_210": {
     "version": "2.1.0",
     "$schema": "https://json.schemastore.org/sarif-2.1.0.json",
@@ -204,182 +141,7 @@
             ]
           }
         },
-        "results": [
-          {
-            "ruleId": "ЗКС.1",
-            "ruleIndex": 0,
-            "level": "error",
-            "message": {
-              "text": "CRITICAL ЗКС.1 Split-Tunneling Leak в FW-FORWARD-10: Z3 нашёл пакет 10.221.0.0 -> 10.222.0.0:2 (tcp), уходящий открытым текстом мимо туннеля ViPNet!"
-            },
-            "locations": [
-              {
-                "physicalLocation": {
-                  "artifactLocation": {
-                    "uri": "/etc/vipnet/firewall.conf"
-                  },
-                  "region": {
-                    "startLine": 8,
-                    "endLine": 8
-                  }
-                }
-              }
-            ],
-            "properties": {
-              "finding_id": "Z3-LEAK-FW-FORWARD-10",
-              "cwe_id": "CWE-319 (Cleartext Transmission of Sensitive GIS Data)",
-              "fstec_measure": "ЗКС.1 / МСЭ.3",
-              "z3_counterexample": {
-                "leak_src_ip": "10.221.0.0",
-                "leak_dst_ip": "10.222.0.0",
-                "leak_dst_port": 2,
-                "protocol": "tcp"
-              },
-              "suggested_patch_diff": "+ [id]\n+ tunnel=10.222.0.0/24\n+ mtu=1360"
-            },
-            "fixes": [
-              {
-                "description": {
-                  "text": "Рекомендация по устранению нарушения Z3-LEAK-FW-FORWARD-10"
-                },
-                "fileChanges": [
-                  {
-                    "artifactLocation": {
-                      "uri": "/etc/vipnet/firewall.conf"
-                    },
-                    "replacements": [
-                      {
-                        "deletedRegion": {
-                          "startLine": 8,
-                          "endLine": 8
-                        },
-                        "insertedContent": {
-                          "text": "+ [id]\n+ tunnel=10.222.0.0/24\n+ mtu=1360"
-                        }
-                      }
-                    ]
-                  }
-                ]
-              }
-            ]
-          },
-          {
-            "ruleId": "ЗКС.1",
-            "ruleIndex": 0,
-            "level": "error",
-            "message": {
-              "text": "CRITICAL ЗКС.1 Split-Tunneling Leak в FW-FORWARD-15: Z3 нашёл пакет 10.221.0.128 -> 10.222.0.0:2 (tcp), уходящий открытым текстом мимо туннеля ViPNet!"
-            },
-            "locations": [
-              {
-                "physicalLocation": {
-                  "artifactLocation": {
-                    "uri": "/etc/vipnet/firewall.conf"
-                  },
-                  "region": {
-                    "startLine": 9,
-                    "endLine": 9
-                  }
-                }
-              }
-            ],
-            "properties": {
-              "finding_id": "Z3-LEAK-FW-FORWARD-15",
-              "cwe_id": "CWE-319 (Cleartext Transmission of Sensitive GIS Data)",
-              "fstec_measure": "ЗКС.1 / МСЭ.3",
-              "z3_counterexample": {
-                "leak_src_ip": "10.221.0.128",
-                "leak_dst_ip": "10.222.0.0",
-                "leak_dst_port": 2,
-                "protocol": "tcp"
-              },
-              "suggested_patch_diff": "+ [id]\n+ tunnel=10.222.0.0/24\n+ mtu=1360"
-            },
-            "fixes": [
-              {
-                "description": {
-                  "text": "Рекомендация по устранению нарушения Z3-LEAK-FW-FORWARD-15"
-                },
-                "fileChanges": [
-                  {
-                    "artifactLocation": {
-                      "uri": "/etc/vipnet/firewall.conf"
-                    },
-                    "replacements": [
-                      {
-                        "deletedRegion": {
-                          "startLine": 9,
-                          "endLine": 9
-                        },
-                        "insertedContent": {
-                          "text": "+ [id]\n+ tunnel=10.222.0.0/24\n+ mtu=1360"
-                        }
-                      }
-                    ]
-                  }
-                ]
-              }
-            ]
-          },
-          {
-            "ruleId": "МСЭ.1",
-            "ruleIndex": 1,
-            "level": "warning",
-            "message": {
-              "text": "Правило FW-FORWARD-20 (строка 10) полностью затенено предшествующим правилом FW-FORWARD-10 (Z3 доказал UNSAT достижимости)."
-            },
-            "locations": [
-              {
-                "physicalLocation": {
-                  "artifactLocation": {
-                    "uri": "/etc/vipnet/firewall.conf"
-                  },
-                  "region": {
-                    "startLine": 10,
-                    "endLine": 10
-                  }
-                }
-              }
-            ],
-            "properties": {
-              "finding_id": "Z3-SHADOW-FW-FORWARD-20",
-              "cwe_id": "CWE-561 (Dead / Shadowed Firewall Rule)",
-              "fstec_measure": "МСЭ.1 / АНЗ.5",
-              "z3_counterexample": {
-                "z3_status": "UNSAT",
-                "protocol": "tcp",
-                "shadowing_type": "SINGLE_RULE",
-                "shadowed_by": "FW-FORWARD-10"
-              },
-              "suggested_patch_diff": "# Переместите более узкое правило FW-FORWARD-20 выше широкого правила FW-FORWARD-10"
-            },
-            "fixes": [
-              {
-                "description": {
-                  "text": "Рекомендация по устранению нарушения Z3-SHADOW-FW-FORWARD-20"
-                },
-                "fileChanges": [
-                  {
-                    "artifactLocation": {
-                      "uri": "/etc/vipnet/firewall.conf"
-                    },
-                    "replacements": [
-                      {
-                        "deletedRegion": {
-                          "startLine": 10,
-                          "endLine": 10
-                        },
-                        "insertedContent": {
-                          "text": "# Переместите более узкое правило FW-FORWARD-20 выше широкого правила FW-FORWARD-10"
-                        }
-                      }
-                    ]
-                  }
-                ]
-              }
-            ]
-          }
-        ]
+        "results": []
       }
     ]
   }
