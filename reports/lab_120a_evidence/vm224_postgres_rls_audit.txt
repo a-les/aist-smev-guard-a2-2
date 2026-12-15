@@ -1,0 +1,55 @@
+                   List of relations
+ Schema |           Name            | Type  |  Owner   
+--------+---------------------------+-------+----------
+ public | fstec_security_audit_log  | table | postgres
+ public | pii_token_vault           | table | postgres
+ public | smev3_processed_envelopes | table | postgres
+(3 rows)
+
+                                                   Table "public.pii_token_vault"
+         Column         |           Type           | Collation | Nullable |                         Default                         
+------------------------+--------------------------+-----------+----------+---------------------------------------------------------
+ vault_entry_id         | bigint                   |           | not null | nextval('pii_token_vault_vault_entry_id_seq'::regclass)
+ citizen_session_id     | character varying(128)   |           | not null | 
+ department_mandate     | character varying(64)    |           | not null | 
+ token_placeholder      | character varying(32)    |           | not null | 
+ pii_category           | character varying(32)    |           | not null | 
+ value_hmac_fingerprint | character(64)            |           | not null | 
+ nonce_b64              | character varying(32)    |           | not null | 
+ ciphertext_b64         | text                     |           | not null | 
+ aad_b64                | text                     |           | not null | 
+ created_at_utc         | timestamp with time zone |           | not null | now()
+ expires_at_utc         | timestamp with time zone |           | not null | 
+Indexes:
+    "pii_token_vault_pkey" PRIMARY KEY, btree (vault_entry_id)
+    "idx_pii_vault_session_expires" btree (citizen_session_id, expires_at_utc)
+    "uq_session_token" UNIQUE CONSTRAINT, btree (citizen_session_id, token_placeholder)
+Policies (forced row security enabled):
+    POLICY "rls_citizen_session_isolation"
+      USING (((citizen_session_id)::text = current_setting('app.current_citizen_session_id'::text, true)))
+
+                                             Table "public.fstec_security_audit_log"
+       Column       |           Type           | Collation | Nullable |                         Default                          
+--------------------+--------------------------+-----------+----------+----------------------------------------------------------
+ seq_id             | bigint                   |           | not null | nextval('fstec_security_audit_log_seq_id_seq'::regclass)
+ occurred_at        | timestamp with time zone |           | not null | now()
+ actor              | character varying(128)   |           | not null | 
+ citizen_session_id | character varying(128)   |           | not null | 
+ event_type         | character varying(96)    |           | not null | 
+ fstec_measure      | character varying(64)    |           | not null | 'РСБ.1 / ГОСТ Р 59548-2022'::character varying
+ severity           | character varying(16)    |           | not null | 
+ payload_summary    | jsonb                    |           | not null | 
+ prev_hash          | character(64)            |           | not null | 
+ streebog256_hash   | character(64)            |           | not null | 
+Indexes:
+    "fstec_security_audit_log_pkey" PRIMARY KEY, btree (seq_id)
+    "fstec_security_audit_log_streebog256_hash_key" UNIQUE CONSTRAINT, btree (streebog256_hash)
+    "idx_fstec_audit_event_severity" btree (event_type, severity, occurred_at DESC)
+Check constraints:
+    "fstec_security_audit_log_severity_check" CHECK (severity::text = ANY (ARRAY['INFO'::character varying, 'WARNING'::character varying, 'HIGH'::character varying, 'CRITICAL'::character varying]::text[]))
+Triggers:
+    trg_immutable_fstec_audit_log BEFORE DELETE OR UPDATE OR TRUNCATE ON fstec_security_audit_log FOR EACH STATEMENT EXECUTE FUNCTION forbid_fstec_audit_log_mutation()
+
+ERROR:  column "created_at" does not exist
+LINE 1: SELECT seq_id, created_at, actor, event_type, severity, left...
+                       ^

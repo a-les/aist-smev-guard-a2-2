@@ -1,0 +1,25 @@
+=== VM 222 ===
+● aist-mock-gov-llm.service - Имитатор государственной LLM-платформы АИСТ (OpenAI API :8000)
+     Loaded: loaded (/etc/systemd/system/aist-mock-gov-llm.service; enabled; preset: ignored)
+     Active: active (running) since Tue 2026-12-15 07:50:24 UTC; 1h 27min ago
+ Invocation: a4bcb0d40cea4244a0b388da72bba557
+   Main PID: 3826 (python3)
+         IP: 300.1K in, 126.4K out
+         IO: 0B read, 0B written
+      Tasks: 1 (limit: 4552)
+     Memory: 11M (peak: 13.8M)
+        CPU: 863ms
+     CGroup: /system.slice/aist-mock-gov-llm.service
+             └─3826 /nix/store/bb1f339mv9rksw5hd4hxnbjy0xc8qxjz-python3-3.12.13/bin/python3 /nix/store/xb68xrjaz6n6i4wn222daipi6rzmyxs9-aist_mock_llm_server.py
+
+Dec 15 07:50:24 aist-template systemd[1]: Started Имитатор государственной LLM-платформы АИСТ (OpenAI API :8000).
+-A nixos-fw -s 10.221.0.21/32 -p tcp -m tcp --dport 8000 -j ACCEPT
+-A nixos-fw -p tcp -m tcp --dport 8000 -j DROP
+
+=== VM 223 ===
+k6 v1.4.0 (commit/devel, go1.25.10, linux/amd64)
+NEXT                        LEFT LAST PASSED UNIT                            ACTIVATES
+Wed 2026-12-16 02:30:00 UTC  17h -         - nightly-gov-redteam-audit.timer nightly-gov-redteam-audit.service
+
+1 timers listed.
+Pass --all to see loaded but inactive timers, too.

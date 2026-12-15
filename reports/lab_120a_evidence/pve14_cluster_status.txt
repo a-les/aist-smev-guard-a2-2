@@ -1,0 +1,22 @@
+=== PVE HOSTNAME & KERNEL ===
+pve-14
+Linux pve-14 7.0.2-6-pve #1 SMP PREEMPT_DYNAMIC PMX 7.0.2-6 (2026-05-20T08:55Z) x86_64 GNU/Linux
+=== QM LIST ===
+      VMID NAME                 STATUS     MEM(MB)    BOOTDISK(GB) PID       
+       221 vm-221-smev-ai-guard-gpu running    12288             80.00 34464     
+       222 vm-222-aist-mock-gov-llm running    4096              30.00 6535      
+       223 vm-223-garak-pyrit-redteam running    4096              30.00 6621      
+       224 vm-224-pii-vault-postgres running    4096              40.00 6703      
+       225 vm-225-prometheus-grafana-soc running    4096              30.00 6781      
+      9001 nixos-25.11-install-a2-2 stopped    2048              16.00 0         
+=== VFIO RTX 5080 ===
+01:00.0 VGA compatible controller [0300]: NVIDIA Corporation GB203 [GeForce RTX 5080] [10de:2c02] (rev a1)
+	Subsystem: Micro-Star International Co., Ltd. [MSI] Device [1462:5310]
+	Kernel driver in use: vfio-pci
+	Kernel modules: nvidiafb, nouveau, nova_core
+01:00.1 Audio device [0403]: NVIDIA Corporation GB203 High Definition Audio Controller [10de:22e9] (rev a1)
+	Subsystem: NVIDIA Corporation Device [10de:0000]
+	Kernel driver in use: vfio-pci
+	Kernel modules: snd_hda_intel
+=== VMBR221 ===
+vmbr221          UP             10.221.0.1/24 fe80::d8d3:f7ff:fe4d:9ab7/64 

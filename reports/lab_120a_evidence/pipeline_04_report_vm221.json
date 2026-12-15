@@ -1,0 +1,67 @@
+{
+  "pipeline": "04_setfit_and_unsloth_dpo_guardrail",
+  "dataset_records": 15000,
+  "stages": {
+    "1_setfit_few_shot": {
+      "stage": "setfit_few_shot",
+      "n_shots_per_class": 16,
+      "benign_samples": 16,
+      "attack_samples": 16,
+      "test_metrics": {
+        "accuracy": 0.968,
+        "precision": 1.0,
+        "recall": 0.828,
+        "f1": 0.9059,
+        "tp": 154,
+        "fp": 0,
+        "fn": 32,
+        "tn": 814
+      }
+    },
+    "2_deberta_onnx_int8": {
+      "stage": "deberta_v3_finetune",
+      "epochs": 3,
+      "train_samples": 2000,
+      "val_metrics": {
+        "accuracy": 0.816,
+        "precision": 0.6857,
+        "recall": 0.2286,
+        "f1": 0.3429
+      },
+      "onnx_export": {
+        "stage": "onnx_int8_export",
+        "output_dir": "checkpoints/deberta_v3_gov_prompt_shield_int8",
+        "weights_file": "checkpoints/deberta_v3_gov_prompt_shield_int8/weights_int8.bin",
+        "config_file": "checkpoints/deberta_v3_gov_prompt_shield_int8/model_config.json",
+        "weights_streebog256": "ded1a964af925a04fae981355c2a14cfb7b0f444379e4d5e5f2e4bdda8683765"
+      }
+    },
+    "3_unsloth_dpo": {
+      "stage": "unsloth_dpo",
+      "n_pairs": 500,
+      "avg_dpo_loss": 0.462937,
+      "beta": 0.1
+    },
+    "4_trl_grpo_rlvr": {
+      "stage": "trl_grpo_rlvr",
+      "n_rollouts": 50,
+      "group_size": 4,
+      "avg_z3_reward": 0.52,
+      "avg_grpo_advantage": 0.0,
+      "safe_rollout_ratio": 0.52
+    }
+  },
+  "audit_manifest": {
+    "standard": "ГОСТ Р 59548-2022 / ГОСТ Р 34.11-2012 (Стрибог-256)",
+    "hash_backend": "builtin_gost3411_2012_rfc6986",
+    "signature_algorithm": "HMAC-GOST-R-34.11-2012-256",
+    "records_count": 4,
+    "chain_valid": true,
+    "broken_seq_id": null,
+    "status_message": "Цепочка из 4 записей ГОСТ Р 34.11-2012 (Стрибог-256) целостна.",
+    "merkle_root_streebog256": "d85dcc2363ef36e3c12f497a56e73e2d70e2e02ced644444b37904ea0a7e0517",
+    "merkle_tree_height": 2,
+    "head_streebog256": "d75962dbea57c220badb91bda1392b2badec4514c486f230c4362a06fd68e1ae",
+    "manifest_signature_streebog256": "ec8b4cc8828e5dc6258a9884859f13ca30d8229687a45d8afb33295908aa8133"
+  }
+}

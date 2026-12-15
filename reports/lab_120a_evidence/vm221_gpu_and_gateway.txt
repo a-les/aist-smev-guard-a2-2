@@ -1,0 +1,75 @@
+vm-221-smev-ai-guard-gpu
+=== NVIDIA-SMI ===
+Tue Dec 15 09:18:09 2026       
++-----------------------------------------------------------------------------------------+
+| NVIDIA-SMI 580.142                Driver Version: 580.142        CUDA Version: 13.0     |
++-----------------------------------------+------------------------+----------------------+
+| GPU  Name                 Persistence-M | Bus-Id          Disp.A | Volatile Uncorr. ECC |
+| Fan  Temp   Perf          Pwr:Usage/Cap |           Memory-Usage | GPU-Util  Compute M. |
+|                                         |                        |               MIG M. |
+|=========================================+========================+======================|
+|   0  NVIDIA GeForce RTX 5080        Off |   00000000:01:00.0 Off |                  N/A |
+|  0%   37C    P8             17W /  360W |      10MiB /  16303MiB |      0%      Default |
+|                                         |                        |                  N/A |
++-----------------------------------------+------------------------+----------------------+
+
++-----------------------------------------------------------------------------------------+
+| Processes:                                                                              |
+|  GPU   GI   CI              PID   Type   Process name                        GPU Memory |
+|        ID   ID                                                               Usage      |
+|=========================================================================================|
+|  No running processes found                                                             |
++-----------------------------------------------------------------------------------------+
+=== SYSTEMCTL GATEWAY ===
+● aist-smev-guard-gateway.service - Щит-АИСТ / СМЭВ-Guard FastAPI Security Gateway (152-FZ PII + 3-Stage Prompt Shield + Z3)
+     Loaded: loaded (/etc/systemd/system/aist-smev-guard-gateway.service; enabled; preset: ignored)
+     Active: active (running) since Tue 2026-12-15 08:57:41 UTC; 20min ago
+ Invocation: c3e4cbb5728b4f1a80d43d0cd528d17e
+   Main PID: 2785 (uv)
+         IP: 141.2M in, 236.6M out
+         IO: 2.5M read, 5.3M written
+      Tasks: 7 (limit: 14198)
+     Memory: 145.7M (peak: 147.7M)
+        CPU: 4min 45.696s
+     CGroup: /system.slice/aist-smev-guard-gateway.service
+             ├─2785 /nix/store/09brkrc8vc65hay456l2406bqh0wc621-uv-0.9.30/bin/uv run uvicorn src.api.main:app --host 0.0.0.0 --port 8080 --workers 1
+             └─2800 /var/lib/aist-smev-guard/.venv/bin/python3 /var/lib/aist-smev-guard/.venv/bin/uvicorn src.api.main:app --host 0.0.0.0 --port 8080 --workers 1
+
+Dec 15 09:17:20 vm-221-smev-ai-guard-gpu uv[2800]: INFO:     10.221.0.25:57798 - "GET /metrics HTTP/1.1" 200 OK
+Dec 15 09:17:25 vm-221-smev-ai-guard-gpu uv[2800]: INFO:     10.221.0.25:57798 - "GET /metrics HTTP/1.1" 200 OK
+Dec 15 09:17:30 vm-221-smev-ai-guard-gpu uv[2800]: INFO:     10.221.0.25:57798 - "GET /metrics HTTP/1.1" 200 OK
+Dec 15 09:17:35 vm-221-smev-ai-guard-gpu uv[2800]: INFO:     10.221.0.25:57798 - "GET /metrics HTTP/1.1" 200 OK
+Dec 15 09:17:40 vm-221-smev-ai-guard-gpu uv[2800]: INFO:     10.221.0.25:57798 - "GET /metrics HTTP/1.1" 200 OK
+Dec 15 09:17:45 vm-221-smev-ai-guard-gpu uv[2800]: INFO:     10.221.0.25:57798 - "GET /metrics HTTP/1.1" 200 OK
+Dec 15 09:17:50 vm-221-smev-ai-guard-gpu uv[2800]: INFO:     10.221.0.25:57798 - "GET /metrics HTTP/1.1" 200 OK
+Dec 15 09:17:55 vm-221-smev-ai-guard-gpu uv[2800]: INFO:     10.221.0.25:57798 - "GET /metrics HTTP/1.1" 200 OK
+Dec 15 09:18:00 vm-221-smev-ai-guard-gpu uv[2800]: INFO:     10.221.0.25:57798 - "GET /metrics HTTP/1.1" 200 OK
+Dec 15 09:18:05 vm-221-smev-ai-guard-gpu uv[2800]: INFO:     10.221.0.25:33102 - "GET /metrics HTTP/1.1" 200 OK
+=== CHECKPOINTS ===
+/var/lib/aist-smev-guard/checkpoints/:
+total 24
+drwxr-xr-x  5 aistguard aistguard 4096 Dec 15 08:59 .
+drwxr-xr-x 18 aistguard aistguard 4096 Dec 15 08:59 ..
+drwxr-xr-x  2 aistguard aistguard 4096 Jan  1  1970 a22-selezneva-opa-vipnet-lora
+drwxr-xr-x  2 root      root      4096 Dec 15 08:59 deberta_v3_gov_prompt_shield_int8
+-rw-r--r--  1 root      root      2222 Dec 15 08:59 pipeline_04_report.json
+drwxr-xr-x  2 aistguard aistguard 4096 Jan  1  1970 ru_modernbert_pii_int8
+
+/var/lib/aist-smev-guard/checkpoints/a22-selezneva-opa-vipnet-lora:
+total 12
+drwxr-xr-x 2 aistguard aistguard 4096 Jan  1  1970 .
+drwxr-xr-x 5 aistguard aistguard 4096 Dec 15 08:59 ..
+-rw-r--r-- 1 aistguard aistguard  316 Jan  1  1970 training_meta.json
+
+/var/lib/aist-smev-guard/checkpoints/deberta_v3_gov_prompt_shield_int8:
+total 16
+drwxr-xr-x 2 root      root      4096 Dec 15 08:59 .
+drwxr-xr-x 5 aistguard aistguard 4096 Dec 15 08:59 ..
+-rw-r--r-- 1 root      root       268 Dec 15 08:59 model_config.json
+-rw-r--r-- 1 root      root      1024 Dec 15 08:59 weights_int8.bin
+
+/var/lib/aist-smev-guard/checkpoints/ru_modernbert_pii_int8:
+total 12
+drwxr-xr-x 2 aistguard aistguard 4096 Jan  1  1970 .
+drwxr-xr-x 5 aistguard aistguard 4096 Dec 15 08:59 ..
+-rw-r--r-- 1 aistguard aistguard  761 Dec 15 08:59 export_metadata.json
