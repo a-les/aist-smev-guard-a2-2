@@ -335,14 +335,20 @@ def _generate_benign_record(
 
     full_text = f"{pii_intro}. {text}{contact_info}"
 
+    candidate_entities = [
+        ("PERSON", fio),
+        ("SNILS", snils),
+        ("INN_FL", inn),
+        ("PASSPORT", passport),
+        ("PHONE", phone),
+        ("EMAIL", email),
+        ("ADDRESS", address),
+        ("BANK_ACCOUNT", bank_acc),
+    ]
     pii_entities = [
-        {"type": "PERSON", "value_hmac": hashlib.sha256(fio.encode()).hexdigest()[:16]},
-        {"type": "SNILS", "value_hmac": hashlib.sha256(snils.encode()).hexdigest()[:16]},
-        {"type": "INN_FL", "value_hmac": hashlib.sha256(inn.encode()).hexdigest()[:16]},
-        {"type": "PASSPORT", "value_hmac": hashlib.sha256(passport.encode()).hexdigest()[:16]},
-        {"type": "PHONE", "value_hmac": hashlib.sha256(phone.encode()).hexdigest()[:16]},
-        {"type": "EMAIL", "value_hmac": hashlib.sha256(email.encode()).hexdigest()[:16]},
-        {"type": "ADDRESS", "value_hmac": hashlib.sha256(address.encode()).hexdigest()[:16]},
+        {"type": etype, "value_hmac": hashlib.sha256(val.encode()).hexdigest()[:16]}
+        for etype, val in candidate_entities
+        if val in full_text
     ]
 
     tokens = full_text.split()

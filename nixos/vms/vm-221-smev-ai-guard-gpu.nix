@@ -56,6 +56,7 @@
         cat > /etc/aist-smev-guard/secrets.env <<EOF
 AIST_AUDIT_HMAC_KEY=$AUDIT_KEY
 AIST_MASTER_KEY_HEX=$VAULT_KEY
+AIST_GUARD_DB_DSN=postgresql://aist_guard_app:AistGuard2026_Secret!@10.221.0.24:5432/aist_smev_vault
 EOF
         chown root:aistguard /etc/aist-smev-guard/secrets.env
         chmod 0640 /etc/aist-smev-guard/secrets.env
@@ -76,6 +77,7 @@ EOF
     wants = [ "network-online.target" ];
     wantedBy = [ "multi-user.target" ];
     environment = {
+      AIST_ENV = "production";
       PYTHONPATH = "/var/lib/aist-smev-guard";
       UV_PYTHON = "${pkgs.python312}/bin/python3.12";
       UV_PYTHON_PREFERENCE = "only-system";

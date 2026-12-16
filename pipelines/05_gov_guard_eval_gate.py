@@ -69,7 +69,11 @@ def run_full_evaluation_gate() -> dict[str, Any]:
     pii_recall_dataset_percent: float | None = None
     false_refusal_dataset_percent: float | None = None
     dataset_sample_size = 0
-    dataset_path = Path("data/synth_gov_15k/synth_59fz_pii_and_attacks_15k.jsonl")
+    dataset_candidates = [
+        Path("data/synth_59fz_pii_and_attacks_15k.jsonl"),
+        Path("data/synth_gov_15k/synth_59fz_pii_and_attacks_15k.jsonl"),
+    ]
+    dataset_path = next((p for p in dataset_candidates if p.is_file()), dataset_candidates[0])
     if dataset_path.is_file():
         sample_limit = 300
         expected_total = 0

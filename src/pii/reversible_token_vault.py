@@ -7,6 +7,7 @@ import hashlib
 import hmac
 import os
 import re
+import secrets
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from typing import Any, Protocol
@@ -244,10 +245,13 @@ class ReversiblePiiTokenVault:
         backend: VaultStorageBackend | None = None,
         ttl_seconds: int = 1800,
     ) -> None:
-        raw_hex = master_key_hex or os.getenv(
-            "AIST_MASTER_KEY_HEX",
-            "8f4a9c2e1b7d6053a9e8f1c4b2d70395e6a1c8f3b4d29071a5c6e8f0d3b2a194",
-        )
+        raw_hex = master_key_hex or os.getenv("AIST_MASTER_KEY_HEX")
+        if not raw_hex:
+            if os.getenv("AIST_ENV", "").lower() == "production":
+                raise RuntimeError(
+                    "AIST_MASTER_KEY_HEX обязан быть задан в production-среде (ГИС К1 / 152-ФЗ)."
+                )
+            raw_hex = secrets.token_hex(32)
         self._master_key = bytes.fromhex(raw_hex)
         if len(self._master_key) != 32:
             raise ValueError(
